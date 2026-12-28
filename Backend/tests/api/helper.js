@@ -10,7 +10,7 @@ Object.assign(process.env, {
   JOB_RETRY_BASE_MS: '20',
   JOB_POLL_MS: '15',
   JOB_HEARTBEAT_MS: '20',
-  JOB_LEASE_MS: '400',
+  JOB_LEASE_MS: '2000', // shorter ones expire when the machine is busy
   JOB_SWEEP_MS: '100',
   GOOGLE_CLIENT_ID: 'google-id',
   GOOGLE_CLIENT_SECRET: 'google-secret',

@@ -78,7 +78,7 @@ function buildTruthfulGraph(
         id: `folder:${folder._id}`,
         kind: "folder",
         label: folder.name,
-        color: "#a78bfa",
+        color: "#7ADB87",
         radius: 17,
         x: pos.x,
         y: pos.y,
@@ -106,7 +106,7 @@ function buildTruthfulGraph(
         id: `tag:${tag}`,
         kind: "tag",
         label: `#${tag}`,
-        color: "#22d3ee",
+        color: "#ADC7FF",
         radius: Math.min(18, 9 + count * 1.4),
         x: pos.x,
         y: pos.y,
@@ -359,12 +359,12 @@ const KnowledgeGraph: React.FC = () => {
         Math.max(width, height) * 0.72,
       );
       if (isDark) {
-        bgGrad.addColorStop(0, "rgba(79, 70, 229, 0.14)");
-        bgGrad.addColorStop(0.55, "rgba(15, 17, 26, 0.96)");
-        bgGrad.addColorStop(1, "rgba(9, 10, 15, 1)");
+        bgGrad.addColorStop(0, "rgba(26, 115, 232, 0.14)");
+        bgGrad.addColorStop(0.55, "rgba(24, 28, 32, 0.96)");
+        bgGrad.addColorStop(1, "rgba(16, 20, 24, 1)");
       } else {
-        bgGrad.addColorStop(0, "rgba(99, 102, 241, 0.10)");
-        bgGrad.addColorStop(1, "rgba(245, 246, 250, 1)");
+        bgGrad.addColorStop(0, "rgba(26, 115, 232, 0.08)");
+        bgGrad.addColorStop(1, "rgba(247, 249, 255, 1)");
       }
       ctx.fillStyle = bgGrad;
       ctx.fillRect(0, 0, width, height);
@@ -408,7 +408,7 @@ const KnowledgeGraph: React.FC = () => {
         ctx.moveTo(s.x, s.y);
         ctx.lineTo(t.x, t.y);
         if (isEdgeFocused) {
-          ctx.strokeStyle = edge.kind === "folder" ? "rgba(167, 139, 250, 0.85)" : "rgba(34, 211, 238, 0.8)";
+          ctx.strokeStyle = edge.kind === "folder" ? "rgba(122, 219, 135, 0.85)" : "rgba(173, 199, 255, 0.85)";
           ctx.lineWidth = 1.8 / Math.sqrt(cam.zoom);
         } else {
           ctx.strokeStyle = isDark
@@ -647,7 +647,7 @@ const KnowledgeGraph: React.FC = () => {
           <Button
             variant={showFolders ? "default" : "outline"}
             size="sm"
-            className={cn(showFolders && "bg-violet-500/20 text-violet-300 border border-violet-500/40 hover:bg-violet-500/30")}
+            className={cn(showFolders && "bg-surface-high text-secondary-accent border border-secondary-accent/40 hover:bg-surface-highest")}
             onClick={() => setShowFolders((v) => !v)}
           >
             <FolderIcon className="h-3.5 w-3.5" /> Folders
@@ -655,7 +655,7 @@ const KnowledgeGraph: React.FC = () => {
           <Button
             variant={showTags ? "default" : "outline"}
             size="sm"
-            className={cn(showTags && "bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 hover:bg-cyan-500/30")}
+            className={cn(showTags && "bg-surface-high text-primary border border-primary/40 hover:bg-surface-highest")}
             onClick={() => setShowTags((v) => !v)}
           >
             <Hash className="h-3.5 w-3.5" /> Tags
@@ -714,13 +714,13 @@ const KnowledgeGraph: React.FC = () => {
                 {/* Legend */}
                 <div className="glass-panel pointer-events-none absolute left-3 top-3 flex flex-wrap gap-3 rounded-lg px-3 py-1.5 text-[11px] text-foreground/90">
                   <span className="inline-flex items-center gap-1.5">
-                    <span className="h-2.5 w-2.5 rounded-full bg-indigo-400" /> Document
+                    <span className="h-2.5 w-2.5 rounded-full bg-cobalt-accent" /> Document
                   </span>
                   <span className="inline-flex items-center gap-1.5">
-                    <span className="h-2.5 w-2.5 rounded-full bg-violet-400" /> Folder
+                    <span className="h-2.5 w-2.5 rounded-full bg-secondary-accent" /> Folder
                   </span>
                   <span className="inline-flex items-center gap-1.5">
-                    <span className="h-2.5 w-2.5 rounded-full bg-cyan-400" /> Tag
+                    <span className="h-2.5 w-2.5 rounded-full bg-primary" /> Tag
                   </span>
                 </div>
 
@@ -787,11 +787,11 @@ const KnowledgeGraph: React.FC = () => {
                 <div className="min-w-0">
                   <Badge variant="outline" className="mb-2 gap-1 text-[10px] uppercase tracking-wider">
                     {selectedNode.kind === "folder" ? (
-                      <FolderIcon className="h-3 w-3 text-violet-400" />
+                      <FolderIcon className="h-3 w-3 text-secondary-accent" />
                     ) : selectedNode.kind === "tag" ? (
-                      <Hash className="h-3 w-3 text-cyan-400" />
+                      <Hash className="h-3 w-3 text-primary" />
                     ) : (
-                      <FileText className="h-3 w-3 text-indigo-400" />
+                      <FileText className="h-3 w-3 text-cobalt-accent" />
                     )}
                     {selectedNode.kind}
                   </Badge>

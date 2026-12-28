@@ -152,7 +152,7 @@ const Pricing: React.FC = () => {
               className={cn(
                 "rounded-full px-5 py-2 text-xs font-medium transition-all sm:text-sm",
                 period === "monthly"
-                  ? "bg-gradient-primary text-white shadow-soft"
+                  ? "bg-primary-container text-primary-on-container"
                   : "text-muted-foreground hover:text-foreground",
               )}
             >
@@ -164,7 +164,7 @@ const Pricing: React.FC = () => {
               className={cn(
                 "flex items-center gap-2 rounded-full px-5 py-2 text-xs font-medium transition-all sm:text-sm",
                 period === "yearly"
-                  ? "bg-gradient-primary text-white shadow-soft"
+                  ? "bg-primary-container text-primary-on-container"
                   : "text-muted-foreground hover:text-foreground",
               )}
             >
@@ -188,13 +188,13 @@ const Pricing: React.FC = () => {
               >
                 <Card
                   className={cn(
-                    "relative flex h-full flex-col border-border/80 bg-card/85 shadow-medium transition-all hover:border-primary/45",
-                    plan.popular && "border-primary/60 shadow-glow",
+                    "relative flex h-full flex-col border-border bg-surface-low transition-colors hover:border-border-strong",
+                    plan.popular && "border-primary",
                   )}
                 >
                   {plan.popular && (
                     <div className="absolute -top-3 left-1/2 -translate-x-1/2">
-                      <Badge className="bg-gradient-primary px-3 py-0.5 text-white shadow-soft">
+                      <Badge className="bg-primary-container px-3 py-0.5 text-primary-on-container">
                         Most Popular
                       </Badge>
                     </div>

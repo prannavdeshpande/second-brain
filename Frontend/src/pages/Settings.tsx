@@ -48,7 +48,7 @@ import { toast } from "sonner";
 
 const ACTION_META: Record<ActivityAction, { label: string; icon: React.ElementType; color: string }> = {
   add_content: { label: "Added", icon: Plus, color: "text-emerald-400 bg-emerald-500/12" },
-  edit_content: { label: "Edited", icon: Edit3, color: "text-indigo-400 bg-indigo-500/12" },
+  edit_content: { label: "Edited", icon: Edit3, color: "text-primary bg-surface-high" },
   delete_content: { label: "Deleted", icon: Trash2, color: "text-rose-400 bg-rose-500/12" },
   share_content: { label: "Shared", icon: Share2, color: "text-cyan-400 bg-cyan-500/12" },
   favorite_content: { label: "Favorited", icon: Star, color: "text-amber-400 bg-amber-500/12" },
@@ -262,13 +262,13 @@ const Settings: React.FC = () => {
           <CardContent className="flex flex-col items-center p-6 text-center">
             <Avatar className="h-20 w-20 border-2 border-primary/40">
               {user?.avatar && <AvatarImage src={user.avatar} alt={user.name} />}
-              <AvatarFallback className="bg-gradient-primary text-2xl font-semibold text-white">
+              <AvatarFallback className="bg-primary-container text-2xl font-semibold text-primary-on-container">
                 {getInitials(user?.name, user?.email)}
               </AvatarFallback>
             </Avatar>
             <h2 className="mt-4 text-lg font-bold text-foreground">{user?.name || "User"}</h2>
             <p className="mt-0.5 break-all text-xs text-muted-foreground">{user?.email}</p>
-            <Badge className="mt-3 bg-gradient-primary capitalize text-white">
+            <Badge className="mt-3 bg-primary-container capitalize text-primary-on-container">
               {activePlan} plan
             </Badge>
             {user?.providers && user.providers.length > 0 && (

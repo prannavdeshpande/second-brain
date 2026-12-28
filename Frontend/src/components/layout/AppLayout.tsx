@@ -1,9 +1,9 @@
 import React, { useEffect, useState } from "react";
-import { useLocation } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { useTheme } from "next-themes";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AnimatePresence, motion } from "framer-motion";
-import { Menu, Moon, Plus, Search, Sun } from "lucide-react";
+import { Menu, Monitor, Moon, Search, Sparkles, Sun, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent } from "@/components/ui/sheet";
 import { AppSidebar } from "@/components/layout/AppSidebar";
@@ -13,6 +13,7 @@ import { FolderDialog } from "@/components/FolderDialog";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { foldersApi, userApi } from "@/lib/api";
 import type { ContentItem, Folder } from "@/types/api";
+import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 
 interface AppLayoutContextValue {
@@ -34,8 +35,9 @@ export function useWorkspace(): AppLayoutContextValue {
 
 export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const location = useLocation();
+  const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const { resolvedTheme, setTheme } = useTheme();
+  const { theme, setTheme } = useTheme();
 
   const [collapsed, setCollapsed] = useState<boolean>(() => {
     try {
@@ -46,6 +48,7 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
   });
   const [mobileOpen, setMobileOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [searchText, setSearchText] = useState("");
 
   // Add Content modal state
   const [addOpen, setAddOpen] = useState(false);
@@ -57,6 +60,10 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
   const [editingFolder, setEditingFolder] = useState<Folder | null>(null);
   const [deletingFolder, setDeletingFolder] = useState<Folder | null>(null);
   const [deletingFolderBusy, setDeletingFolderBusy] = useState(false);
+
+  const isMac =
+    typeof navigator !== "undefined" &&
+    /Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent || "");
 
   const { data: folders = [] } = useQuery({
     queryKey: ["folders"],
@@ -80,7 +87,6 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
     });
   };
 
-  // Global Cmd/Ctrl + K shortcut
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
@@ -124,8 +130,15 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
     }
   };
 
-  const toggleTheme = () => {
-    setTheme(resolvedTheme === "dark" ? "light" : "dark");
+  const handleHeaderSearch = (e: React.FormEvent) => {
+    e.preventDefault();
+    const q = searchText.trim();
+    if (!q) {
+      setPaletteOpen(true);
+      return;
+    }
+    navigate(`/library?q=${encodeURIComponent(q)}`);
+    setSearchText("");
   };
 
   return (
@@ -145,7 +158,7 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
         refreshWorkspace,
       }}
     >
-      <div className="flex h-screen overflow-hidden bg-background bg-gradient-mesh">
+      <div className="flex h-screen overflow-hidden bg-background text-foreground">
         {/* Desktop Sidebar */}
         <div className="hidden h-full lg:block">
           <AppSidebar
@@ -166,9 +179,9 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
           />
         </div>
 
-        {/* Mobile Drawer */}
+        {/* Mobile Sidebar Drawer */}
         <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
-          <SheetContent side="left" className="w-[270px] border-sidebar-border bg-sidebar p-0">
+          <SheetContent side="left" className="w-[264px] border-sidebar-border bg-sidebar p-0">
             <AppSidebar
               mobile
               collapsed={false}
@@ -200,67 +213,114 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
 
         {/* Main Column */}
         <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
-          {/* Sticky Top Bar */}
-          <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between gap-3 border-b border-border/70 bg-background/70 px-4 backdrop-blur-xl sm:px-6">
-            <div className="flex min-w-0 flex-1 items-center gap-3">
-              <Button
-                variant="ghost"
-                size="icon"
-                className="lg:hidden"
-                aria-label="Open navigation menu"
-                onClick={() => setMobileOpen(true)}
-              >
-                <Menu className="h-5 w-5" />
-              </Button>
+          {/* Sticky Stitch Top Command Header */}
+          <header className="sticky top-0 z-20 border-b border-border bg-background/85 backdrop-blur-md">
+            <div className="mx-auto flex w-full max-w-7xl items-center justify-between gap-4 px-4 py-2.5 sm:px-6 lg:px-8">
+              <div className="flex flex-1 items-center gap-2 max-w-xl">
+                <Button
+                  variant="outline"
+                  size="icon"
+                  className="shrink-0 lg:hidden"
+                  aria-label="Open navigation"
+                  onClick={() => setMobileOpen(true)}
+                >
+                  <Menu className="h-4 w-4" />
+                </Button>
 
-              <button
-                type="button"
-                onClick={() => setPaletteOpen(true)}
-                className="flex h-9 w-full max-w-md items-center gap-2.5 rounded-lg border border-border/80 bg-secondary/50 px-3 text-left text-xs text-muted-foreground transition-colors hover:border-primary/40 hover:bg-secondary/80 sm:text-sm"
-              >
-                <Search className="h-4 w-4 shrink-0" />
-                <span className="flex-1 truncate">Search, jump, or ask AI...</span>
-                <kbd className="hidden rounded border border-border bg-background/80 px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground sm:inline-block">
-                  ⌘K
-                </kbd>
-              </button>
-            </div>
+                <form
+                  onSubmit={handleHeaderSearch}
+                  role="search"
+                  className="relative flex w-full items-center rounded-md border border-border bg-surface-low transition-colors focus-within:border-primary"
+                >
+                  <Search className="ml-3 h-4 w-4 shrink-0 text-muted-foreground" />
+                  <input
+                    type="search"
+                    value={searchText}
+                    onChange={(e) => setSearchText(e.target.value)}
+                    aria-label="Search your Second Brain"
+                    placeholder="Search notes, PDFs, URLs, or ask AI..."
+                    className="w-full border-0 bg-transparent px-2.5 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-0"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setPaletteOpen(true)}
+                    aria-label="Open command palette"
+                    className="mr-2 shrink-0 rounded-sm bg-surface-high px-2 py-0.5 text-[11px] font-medium text-muted-foreground transition-colors hover:text-foreground whitespace-nowrap"
+                  >
+                    {isMac ? "⌘K" : "Ctrl K"}
+                  </button>
+                </form>
+              </div>
 
-            <div className="flex shrink-0 items-center gap-2">
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={toggleTheme}
-                aria-label={resolvedTheme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
-              >
-                {resolvedTheme === "dark" ? (
-                  <Sun className="h-4 w-4" />
-                ) : (
-                  <Moon className="h-4 w-4" />
-                )}
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                className="hidden sm:inline-flex"
-                onClick={() => openAddContent("file")}
-              >
-                <Plus className="h-4 w-4" />
-                Add
-              </Button>
+              {/* Right Global Actions */}
+              <div className="flex shrink-0 items-center gap-2">
+                {/* 3-Way Appearance Quick-Switcher */}
+                <div
+                  role="radiogroup"
+                  aria-label="Appearance theme"
+                  className="hidden items-center rounded border border-border bg-surface-low p-0.5 md:flex"
+                >
+                  {[
+                    { mode: "light", label: "Light theme", icon: Sun },
+                    { mode: "dark", label: "Dark theme", icon: Moon },
+                    { mode: "system", label: "System theme", icon: Monitor },
+                  ].map(({ mode, label, icon: Icon }) => {
+                    const active = (theme || "dark") === mode;
+                    return (
+                      <button
+                        key={mode}
+                        type="button"
+                        role="radio"
+                        aria-checked={active}
+                        aria-label={label}
+                        onClick={() => setTheme(mode)}
+                        className={cn(
+                          "flex h-7 w-7 items-center justify-center rounded-sm transition-colors",
+                          active
+                            ? "bg-primary-container text-primary-on-container"
+                            : "text-muted-foreground hover:text-foreground",
+                        )}
+                      >
+                        <Icon className="h-3.5 w-3.5" />
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  className="hidden h-9 px-3.5 text-sm sm:inline-flex"
+                  onClick={() => openAddContent("file")}
+                >
+                  <Upload className="h-4 w-4" />
+                  Upload Source
+                </Button>
+
+                <Button
+                  variant="hero"
+                  size="sm"
+                  className="h-9 px-3 sm:px-3.5 text-sm"
+                  aria-label="Ask My Brain"
+                  onClick={() => navigate("/ask")}
+                >
+                  <Sparkles className="h-4 w-4" />
+                  <span className="hidden sm:inline">Ask My Brain</span>
+                </Button>
+              </div>
             </div>
           </header>
 
-          {/* Animated Scrollable Page Area */}
+          {/* Main Scrollable Content */}
           <main className="flex-1 overflow-y-auto">
             <AnimatePresence mode="wait">
               <motion.div
                 key={location.pathname}
-                initial={{ opacity: 0, y: 8 }}
+                initial={{ opacity: 0, y: 6 }}
                 animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -6 }}
-                transition={{ duration: 0.2, ease: "easeOut" }}
-                className="mx-auto w-full max-w-[1440px] px-4 py-6 sm:px-6 lg:px-8"
+                exit={{ opacity: 0, y: -4 }}
+                transition={{ duration: 0.18, ease: [0.2, 0, 0, 1] }}
+                className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:px-8"
               >
                 {children}
               </motion.div>

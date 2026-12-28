@@ -36,7 +36,7 @@ const FEATURES = [
     title: "Folders, Tags & Filters",
     description:
       "Organize items into folders, star favorites, apply tags, and filter instantly across personal, shared, and public views.",
-    accent: "text-violet-400 bg-violet-500/12 border-violet-500/25",
+    accent: "text-secondary-accent bg-surface-high border-border",
   },
   {
     icon: Network,

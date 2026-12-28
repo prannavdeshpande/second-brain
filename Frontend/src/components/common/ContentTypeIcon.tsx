@@ -33,8 +33,8 @@ export const ContentTypeIcon: React.FC<ContentTypeIconProps> = ({
   if (contentType === "twitter") return <MessageSquare className={cn(base, "text-sky-400")} />;
   if (contentType === "instagram") return <Instagram className={cn(base, "text-pink-400")} />;
   if (ext === "pdf") return <FileText className={cn(base, "text-red-400")} />;
-  if (ext === "md") return <FileType className={cn(base, "text-violet-400")} />;
-  if (ext === "txt" || ext === "docx") return <FileText className={cn(base, "text-indigo-400")} />;
+  if (ext === "md") return <FileType className={cn(base, "text-tertiary")} />;
+  if (ext === "txt" || ext === "docx") return <FileText className={cn(base, "text-primary")} />;
   if (isImageExtension(ext)) return <ImageIcon className={cn(base, "text-emerald-400")} />;
   if (isAudioExtension(ext)) return <Headphones className={cn(base, "text-amber-400")} />;
   if (ext === "mp4") return <Film className={cn(base, "text-fuchsia-400")} />;

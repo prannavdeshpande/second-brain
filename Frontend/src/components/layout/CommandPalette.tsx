@@ -72,7 +72,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
             <Link2 className="mr-2 h-4 w-4 text-cyan-400" /> Import URL
           </CommandItem>
           <CommandItem onSelect={() => run(() => onOpenAdd("note"))}>
-            <FileCode2 className="mr-2 h-4 w-4 text-violet-400" /> Create Markdown note
+            <FileCode2 className="mr-2 h-4 w-4 text-tertiary" /> Create Markdown note
           </CommandItem>
         </CommandGroup>
 

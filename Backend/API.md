@@ -1,119 +1,670 @@
 # Second Brain API
 
-Base URL: `http://localhost:5001`. Send `Authorization: Bearer <token>` on everything except
-register, login and the OAuth redirects.
+The contract between the Express API and the frontend. It describes what the code does today; if the
+two ever disagree, the code is right and this file needs fixing.
 
-Successful responses contain `success: true`. Errors look like
-`{ "success": false, "message": "..." }`, and `message` is safe to show to users.
+- [Basics](#basics) · [Authentication](#authentication) · [Content](#content) ·
+  [Background processing](#background-processing) · [Sharing and public content](#sharing-and-public-content) ·
+  [Folders](#folders) · [AI search](#ai-search) · [User and account](#user-and-account) ·
+  [Billing](#billing) · [Health](#health)
+- [Frontend integration notes](#frontend-integration-notes) · [Not available](#not-available)
 
-| Status | Meaning |
+---
+
+## Basics
+
+**Base URL:** `http://localhost:5001` in development (`VITE_API_URL` in the frontend).
+
+**Headers**
+
+| Header | When |
 |---|---|
-| 400 | Invalid input |
-| 401 | Missing or expired token: send the user to login |
-| 403 | Plan limit reached, or wrong current password |
-| 404 | Doesn't exist, or belongs to someone else |
-| 409 | Conflicts with the current state |
-| 413 / 415 | File over 50 MB / unsupported type |
-| 429 | Too many requests |
-| 503 | AI, billing or a login provider is unavailable or not configured |
+| `Authorization: Bearer <token>` | Every endpoint except register, login, the OAuth redirects, `/health` and the Stripe webhook |
+| `Content-Type: application/json` | Requests with a JSON body |
+| *(none)* | `FormData` uploads: let the browser set the multipart boundary |
 
-## Auth
+No cookies are needed on API calls, so don't use `credentials: 'include'`.
 
-| Endpoint | Body | Returns |
+**CORS:** only the exact origin in `CLIENT_URL` is allowed. `http://127.0.0.1:8080` is not
+`http://localhost:8080`. Scripts can read the `Content-Disposition` and `Retry-After` response headers.
+
+**Success:** `{ "success": true, "data": ... }`, unless an endpoint below says otherwise.
+
+**Errors:** every error has this shape, and `message` can be shown to the user:
+
+```json
+{ "success": false, "message": "Content not found" }
+```
+
+There are no error codes in the body. Branch on the HTTP status, not on the message text.
+
+| Status | Meaning | What to do |
 |---|---|---|
-| `POST /api/auth/register` | `email`, `password` (at least 8 characters), `name?` | `token` |
-| `POST /api/auth/login` | `email`, `password` | `token` |
-| `GET /api/auth/me` | | Same as `/api/user/profile` |
-| `PUT /api/auth/password` | `currentPassword`, `newPassword` | A new `token`; older ones stop working |
-| `POST /api/auth/logout-all` | | Every token stops working |
+| 400 | Invalid input, or a malformed id | Show `message` |
+| 401 | Token missing, expired or revoked. From login: wrong email or password | Drop the token and go to login (except on the login form) |
+| 403 | Plan limit reached, or the current password is wrong. **Never** means "signed out" | Show `message` |
+| 404 | Doesn't exist, or belongs to someone else (deliberately the same answer) | Show "not found" |
+| 409 | Conflicts with the current state | Refresh, show `message` |
+| 413 | File over 50 MB, or a JSON body over 100 KB | Show `message` |
+| 415 | Unsupported file type | Show `message` |
+| 429 | Too many requests; `Retry-After` is in seconds | Wait, don't retry automatically |
+| 500 | Unexpected; `message` is always `Server error` | Offer a retry |
+| 502 / 503 | A provider failed, or isn't configured on this server | Show `message` |
 
-**Google and GitHub:** navigate the browser (not `fetch`) to `/api/auth/google` or
-`/api/auth/github`. The API redirects back to one of these, **both of which the frontend must handle**:
+Any authenticated endpoint can return 401 and 500, so the sections below leave those out.
 
-- `/auth/callback#token=...`: read `location.hash`, store the token, then clear the hash
-- `/login?error=...`: `account_exists`, `email_unverified`, `login_expired` or `login_failed`
+**Data formats**
+
+| | |
+|---|---|
+| Ids | `_id`, a 24-character hex string. There is no `id` field. |
+| Dates | ISO 8601 in UTC: `"2026-01-31T09:30:00.000Z"` |
+| Sizes | Bytes |
+| Optional fields | Left out when they have no value, unless shown as `null` below |
+
+**Rate limits**
+
+| Endpoints | Limit |
+|---|---|
+| Register, login, change password, delete account (counted together) | 20 per 15 minutes per IP address (`AUTH_RATE_LIMIT`) |
+| Add content, retry (counted together) | 30 per minute per user |
+| AI search | 30 per minute per user |
+| Share | 20 per minute per user |
+
+---
+
+## Authentication
+
+| Endpoint | Auth |
+|---|---|
+| [`POST /api/auth/register`](#register-and-log-in) | No |
+| [`POST /api/auth/login`](#register-and-log-in) | No |
+| [`GET /api/auth/google`](#google-and-github) | No, browser navigation |
+| [`GET /api/auth/google/callback`](#google-and-github) | No, called by Google |
+| [`GET /api/auth/github`](#google-and-github) | No, browser navigation |
+| [`GET /api/auth/github/callback`](#google-and-github) | No, called by GitHub |
+| [`GET /api/auth/me`](#current-user) | Yes |
+| [`PUT /api/auth/password`](#change-password) | Yes |
+| [`POST /api/auth/logout-all`](#log-out) | Yes |
+
+### The token
+
+A JWT, valid for 30 days. Treat it as opaque: don't read claims from it, call `/api/auth/me` instead.
+There is no refresh token; when it expires, the API returns 401 and the user logs in again.
+
+It stops working early after a password change, "log out everywhere" or account deletion.
+
+The frontend sends it in a header, so it has to be stored where scripts can read it (`localStorage`).
+That makes cross-site scripting the main risk: never render `title`, `description`, `snippet` or
+`answer` as HTML, only open `source` links that start with `http://` or `https://`, never put the
+token in a URL and never log it.
+
+### Register and log in
+
+`POST /api/auth/register`
+
+| Body field | |
+|---|---|
+| `email` | Required. Case doesn't matter; stored in lower case |
+| `password` | Required, at least 8 characters and at most 72 bytes |
+| `name` | Optional, at most 100 characters. Default: `New User` |
+
+`201` → `{ "success": true, "token": "eyJ..." }`
+
+Errors: `400`, `409` email already registered, `429`.
+
+`POST /api/auth/login` with `email` and `password`
+
+`200` → `{ "success": true, "token": "eyJ..." }`
+
+Errors: `400` email missing, `401` wrong email or password (also for accounts that only use Google or
+GitHub), `429`.
+
+Neither returns the user: call `GET /api/auth/me` next.
+
+### Google and GitHub
+
+1. Navigate the whole page, **not** with `fetch`:
+   `window.location.href = API + '/api/auth/google'` (or `/github`).
+2. The API sends the browser to the provider, then handles `/api/auth/<provider>/callback` itself.
+3. The API redirects to **one of two frontend pages**, both under `CLIENT_URL`:
+
+| Redirect | Meaning |
+|---|---|
+| `/auth/callback#token=<jwt>` | Signed in |
+| `/login?error=<code>` | Failed |
+
+If the provider isn't configured, step 1 shows a JSON `503` page instead of redirecting.
+
+**`/auth/callback` must:**
+
+1. Read the token from the **fragment**: `new URLSearchParams(location.hash.slice(1)).get('token')`.
+2. Remove it from the address bar and history at once: `history.replaceState(null, '', '/auth/callback')`.
+3. Store it, then load `GET /api/auth/me`.
+4. Go to the dashboard with `replace: true`, so Back doesn't return here.
+5. With no token, or if `/me` fails, go to `/login?error=login_failed`.
+
+React's StrictMode runs effects twice in development, so guard against running this twice.
+
+The token is in the fragment because browsers never send that part to a server, which keeps it out of
+logs and `Referer` headers. Don't move it to a query parameter.
+
+**`/login?error=` codes**
+
+| Code | Suggested text |
+|---|---|
+| `account_exists` | This email already has an account. Sign in the way you did before. |
+| `email_unverified` | Your provider didn't give us a verified email address. |
+| `login_expired` | The sign-in took too long or was started in another browser. Try again. |
+| `login_failed` | Sign-in failed or was cancelled. Try again. |
+
+**Which account you get:** a provider login matches the account already linked to it. Otherwise a new
+account is created from the verified email. If that email belongs to an account created with a
+**password**, the result is `account_exists`: emails aren't verified at registration, so linking
+automatically would let someone who registered your address first share your account. An account
+created with one provider is linked to the other when the verified email matches.
+
+### Current user
+
+`GET /api/auth/me` returns exactly the same as [`GET /api/user/profile`](#profile).
+
+### Change password
+
+`PUT /api/auth/password`
+
+| Body field | |
+|---|---|
+| `currentPassword` | Required when the profile has `hasPassword: true`; ignored otherwise |
+| `newPassword` | Same rules as registration |
+
+`200` → `{ "success": true, "token": "eyJ..." }`
+
+**Store the new token at once.** The old one, and every other session, has stopped working.
+Accounts that only use Google or GitHub can call this to add a password.
+
+Errors: `400` new password invalid, `403` current password wrong, `429`.
+
+### Log out
+
+- **This device:** there is no endpoint. Delete the token and clear cached data.
+- **All devices:** `POST /api/auth/logout-all` → `{ "success": true }`. The token used for the call
+  stops working too, so finish by logging out locally.
+
+---
 
 ## Content
 
-Adding content returns immediately and indexing happens in the background. Poll
-`GET /api/content/:id` or the list every few seconds while any item is unsettled.
-
-| `status` | Show | Actions |
-|---|---|---|
-| `queued`, `processing` | Spinner | Cancel, delete |
-| `ready` | Normal; included in AI search | Everything |
-| `failed` | `error` | Retry if `canRetry`, delete |
-| `cancelling` | Spinner | Delete |
-| `cancelled` | Cancelled | Retry if `canRetry`, delete |
-
-A `queued` item can also have an `error`: the last attempt failed and it will be tried again.
-
-| Endpoint | Notes |
+| Endpoint | Who |
 |---|---|
-| `POST /api/content` | Multipart with `file`, or JSON/multipart with `url`. Also `title` (required), `description`, `tags` (array or comma-separated), `folder`, `isPublic` |
-| `GET /api/content` | Your content. Query: `q` (title, description, tags), `tag`, `type` (`pdf`, `youtube`, `url`...), `folder` (id or `none`), `favorite`, `page`, `limit` (at most 100) |
-| `GET /api/content/shared` | Shared with you. Same `q`, `tag`, `type` and paging |
-| `GET /api/content/public` | Everyone's public content. Same options |
-| `GET /api/content/:id` | |
-| `PUT /api/content/:id` | Any of `title`, `description`, `tags`, `folder` (`null` to remove), `isPublic`, `isFavorite` |
-| `DELETE /api/content/:id` | |
-| `POST /api/content/:id/cancel` | |
-| `POST /api/content/:id/retry` | |
-| `GET /api/content/:id/download` | The original file. Needs the auth header, so fetch it as a blob |
-| `POST /api/content/:id/share` | `email` of an existing user |
-| `DELETE /api/content/:id/share/:userId` | |
+| [`POST /api/content`](#add-content) | Any user with room in their plan |
+| [`GET /api/content`](#list-content) | Returns your own |
+| [`GET /api/content/shared`](#list-content) | Returns items shared with you |
+| [`GET /api/content/public`](#list-content) | Returns everyone's public items |
+| [`GET /api/content/:id`](#get-edit-and-delete) | Owner, people it is shared with, anyone if public |
+| [`PUT /api/content/:id`](#get-edit-and-delete) | Owner |
+| [`DELETE /api/content/:id`](#get-edit-and-delete) | Owner |
+| [`GET /api/content/:id/download`](#download-the-original) | Same as `GET /api/content/:id` |
+| [`POST /api/content/:id/cancel`](#cancel-and-retry) | Owner |
+| [`POST /api/content/:id/retry`](#cancel-and-retry) | Owner |
+| [`GET /api/content/:id/share`](#sharing-and-public-content) | Owner |
+| [`POST /api/content/:id/share`](#sharing-and-public-content) | Owner |
+| [`DELETE /api/content/:id/share/:userId`](#sharing-and-public-content) | Owner |
 
-Lists return `{ data, count, total, page, pages }`. An item:
+Everything with `:id` can return `400` for a malformed id and `404`.
+
+### The content item
+
+An item **you own**:
 
 ```json
 {
-  "_id": "...", "title": "...", "description": "", "tags": ["ai"],
-  "contentType": "file", "fileType": "pdf", "source": "paper.pdf", "size": 12345,
-  "isPublic": false, "createdAt": "...", "updatedAt": "...",
-  "isOwner": true, "status": "ready", "isFavorite": false,
-  "folder": null, "sharedWith": [], "canRetry": false
+  "_id": "665f1c2e9b1d8a0012345678",
+  "title": "Attention is all you need",
+  "description": "",
+  "tags": ["ai", "papers"],
+  "contentType": "file",
+  "source": "attention.pdf",
+  "fileType": "pdf",
+  "size": 2215244,
+  "isPublic": false,
+  "createdAt": "2026-01-31T09:30:00.000Z",
+  "updatedAt": "2026-01-31T09:30:12.000Z",
+  "isOwner": true,
+  "status": "ready",
+  "isFavorite": false,
+  "folder": null,
+  "sharedWith": [],
+  "canRetry": false
 }
 ```
 
-On other people's items the last line and `status`, `error` and `isFavorite` are left out, and
-`owner: { "name": "..." }` is added.
+**Someone else's** item has everything up to `updatedAt`, plus `"isOwner": false` and
+`"owner": { "name": "Ada" }`. It never has `status`, `error`, `isFavorite`, `folder`, `sharedWith` or
+`canRetry`. Check `isOwner` before showing any of those, or any edit button.
+
+| Field | Notes |
+|---|---|
+| `contentType` | `file`, `url`, `youtube`, `twitter`, `instagram` or `unknown` (old records only). **A new link always starts as `url`** and changes when processing finishes |
+| `source` | The original filename for files, the address for links |
+| `fileType` | Lower-case extension. Files only |
+| `size` | Files only |
+| `updatedAt` | Also changes when the processing status does |
+| `status` | See [Background processing](#background-processing) |
+| `error` | Only present after a failed attempt |
+| `isFavorite` | The owner's own favorite. You can't favorite other people's items |
+| `folder` | A folder `_id`, or `null` |
+| `sharedWith` | User ids. Emails are in `GET /api/content/:id/share` |
+| `owner` | Can be missing if that account has just been deleted |
+
+### Add content
+
+`POST /api/content`: send **either** a file as `multipart/form-data`, **or** a link as JSON.
+
+| Field | |
+|---|---|
+| `file` | One file, at most 50 MB |
+| `url` | `http` or `https`, at most 2048 characters |
+| `title` | **Required**, at most 300 characters. It is not filled in for you |
+| `description` | At most 5000 characters |
+| `tags` | A JSON array, or one comma-separated string (use this in `FormData`). At most 20 tags of 50 characters. Repeats are dropped; case is kept |
+| `folder` | The `_id` of one of your folders |
+| `isPublic` | `true` / `false`, also as text. Default `false` |
+
+**File types:** `pdf docx txt md` · `jpg jpeg png gif bmp tiff webp` · `mp3 mp4 wav m4a flac ogg`.
+Checked by extension on upload; a damaged or mislabelled file fails later, during processing. Images
+and audio also need extra software on the server, and fail with a clear `error` without it.
+
+There is no separate type for notes: upload the text as a `.md` file.
+
+`201` → `{ "success": true, "data": <item> }` with `status: "queued"`. The item is saved but not
+processed yet.
+
+| Error | |
+|---|---|
+| `400` | A field is invalid, the folder isn't yours, or there isn't exactly one of `file` and `url` |
+| `403` | The plan's item limit is reached |
+| `413` / `415` | Too large / unsupported type |
+| `429` | |
+
+Check size, type and room (`contentLimit` against `totalContents` from the stats) **before** uploading.
+When the server refuses a large upload early, browsers may report a network error instead of the message.
+
+### List content
+
+`GET /api/content`, `GET /api/content/shared`, `GET /api/content/public`
+
+| Query | Applies to | |
+|---|---|---|
+| `page` | All | From 1. Default 1 |
+| `limit` | All | Default 50, at most 100 |
+| `q` | All | Text in the title, description or tags, ignoring case. Doesn't look inside files: that is AI search |
+| `tag` | All | One exact tag, case-sensitive |
+| `type` | All | One `contentType` **or** `fileType`: `file`, `youtube`, `pdf`... There is no "all images" value |
+| `folder` | Your own only | A folder `_id`, or `none` for items without one |
+| `favorite` | Your own only | `true` or `false` |
+
+Filters combine with AND. The order is always newest first by `createdAt`.
+
+```json
+{ "success": true, "count": 50, "total": 132, "page": 1, "pages": 3, "data": [] }
+```
+
+`count` is the number on this page. `pages` is `0` when nothing matches, and a page past the end is an
+empty list, not an error. An invalid filter value returns `400`.
+
+- `/shared` and `/public` only contain items that have finished processing.
+- `/public` includes your own public items, with `isOwner: true`. It needs a login like the rest.
+
+### Get, edit and delete
+
+`GET /api/content/:id` → `{ "success": true, "data": <item> }`
+
+`PUT /api/content/:id` with any of `title`, `description`, `tags`, `isPublic`, `isFavorite`, `folder`
+→ `{ "success": true, "data": <item> }`
+
+- Only the fields you send change. `tags` replaces the whole list. `folder: null` takes it out of its folder.
+- Unknown fields are ignored; if nothing valid is left, `400`.
+- The file or link itself can't be changed.
+
+`DELETE /api/content/:id` → `{ "success": true, "message": "Content deleted successfully" }`
+
+- Works in every status, and the item disappears from the API at once. There is no undo.
+
+### Download the original
+
+`GET /api/content/:id/download` returns the file's bytes, not JSON. It needs the `Authorization`
+header, so a plain `<a href>` doesn't work: fetch it, then make an object URL from the blob.
+
+The type is always `application/octet-stream`. Name the download with the item's `source`, which is
+the original filename, rather than parsing `Content-Disposition`.
+
+It works while the item is still being processed. Errors: `400` the item is a link, `404` the original
+no longer exists, `503` temporarily unavailable.
+
+---
+
+## Background processing
+
+Adding content returns immediately; a worker then reads it and indexes it for AI search.
+
+| `status` | Meaning | Show | Buttons |
+|---|---|---|---|
+| `queued` | Waiting, or waiting to be tried again | Spinner, and `error` if present | Cancel, delete |
+| `processing` | Being read and indexed | Spinner | Cancel, delete |
+| `ready` | Done; AI search uses it | Nothing special | |
+| `failed` | Gave up | `error` | Retry if `canRetry`, delete |
+| `cancelling` | Cancel requested, cleaning up | Spinner | Delete |
+| `cancelled` | Cancelled, but still saved | "Not indexed" | Retry if `canRetry`, delete |
+
+```mermaid
+stateDiagram-v2
+  [*] --> queued
+  queued --> processing
+  processing --> ready
+  processing --> queued: temporary problem, tried again
+  processing --> failed
+  queued --> cancelled: before it ever started
+  queued --> cancelling
+  processing --> cancelling
+  cancelling --> cancelled
+  failed --> queued: retry
+  cancelled --> queued: retry
+```
+
+- **There are no push updates and no percentage.** Poll the list or the item every 2 to 5 seconds while
+  something is `queued`, `processing` or `cancelling`, and stop when nothing is.
+- Upload progress can be measured in the browser; it only covers sending the file.
+- Temporary problems are tried up to 3 times. Damaged, empty or unsupported content fails at once.
+- Editing, sharing and favorites work in every status.
+
+### Cancel and retry
+
+`POST /api/content/:id/cancel` → `{ "success": true, "data": <item> }` with `status` `cancelled` or
+`cancelling`. `409` if it isn't `queued` or `processing`, which can happen when it finishes just before.
+
+`POST /api/content/:id/retry` → `{ "success": true, "data": <item> }` with `status: "queued"`. Works
+for `failed` and `cancelled` items. `409` if the status doesn't allow it, or the uploaded file is gone
+(then `canRetry` is `false`, and the user has to upload it again). `429` as for uploads.
+
+Neither needs a body.
+
+---
+
+## Sharing and public content
+
+`POST /api/content/:id/share` with `{ "email": "ada@example.com" }`
+→ `{ "success": true, "message": "Content shared with ada@example.com", "data": <item> }`
+
+Errors: `400` already shared, or it is your own email. `404` nobody has an account with that email.
+`429`.
+
+`GET /api/content/:id/share` → who it is shared with, for the share dialog:
+
+```json
+{ "success": true, "data": [{ "_id": "665f...", "email": "ada@example.com" }] }
+```
+
+`DELETE /api/content/:id/share/:userId` → `{ "success": true, "data": <item> }`. Uses the `_id` from
+above. Removing someone it isn't shared with also succeeds.
+
+- Shared access is read-only: view and download.
+- The other person isn't notified; the item appears in their `/shared` list once it is `ready`.
+- To publish an item, `PUT` it with `isPublic: true`. Public means **any signed-in user**. There are no
+  anonymous links.
+- Shared and public items of other people are **not** used by your AI search.
+
+---
 
 ## Folders
 
-`GET /api/folders` (with `itemCount`), `POST /api/folders` `{ name }`, `PUT /api/folders/:id` `{ name }`,
-`DELETE /api/folders/:id`. Deleting a folder moves its content to the top level.
+Folders are flat (no nesting), private, and an item is in one folder at most.
+
+| Endpoint | Body | Returns `data` |
+|---|---|---|
+| `GET /api/folders` | | All folders, by name. Not paged |
+| `POST /api/folders` | `name` | `201`, the folder |
+| `PUT /api/folders/:id` | `name` | The folder |
+| `DELETE /api/folders/:id` | | No `data`; `message: "Folder deleted"` |
+
+```json
+{ "_id": "665f...", "name": "Research", "createdAt": "2026-01-31T09:30:00.000Z", "itemCount": 12 }
+```
+
+- `name`: required, at most 100 characters, unique among your folders (case-sensitive).
+- Deleting a folder **keeps its items**; their `folder` becomes `null`.
+- Move an item with `PUT /api/content/:id` and `folder`.
+
+Errors: `400`, `404` not your folder, `409` you already have a folder with this name.
+
+---
 
 ## AI search
 
-`POST /api/search` `{ "query": "..." }` answers from your own `ready` content.
+`POST /api/search` with `{ "query": "How do plants make energy?" }` (at most 2000 characters)
 
 ```json
-{ "success": true, "data": {
-  "answer": "Chlorophyll absorbs light [1].",
-  "sources": [{ "index": 1, "contentId": "...", "title": "Biology", "contentType": "file",
-                "source": "bio.pdf", "page": 3, "score": 0.71, "snippet": "..." }]
-} }
+{
+  "success": true,
+  "data": {
+    "answer": "Plants turn sunlight into chemical energy [1].",
+    "sources": [
+      {
+        "index": 1,
+        "contentId": "665f...",
+        "title": "Biology notes",
+        "contentType": "file",
+        "source": "bio.pdf",
+        "page": 3,
+        "score": 0.7132,
+        "snippet": "Photosynthesis converts sunlight into..."
+      }
+    ]
+  }
+}
 ```
 
-`[1]` in the answer refers to `index`. Several sources can come from the same content item.
-
-## User
-
-| Endpoint | Notes |
+| Field | Notes |
 |---|---|
-| `GET /api/user/profile` | `name`, `email`, `avatar`, `providers`, `plan`, `contentLimit` (`null` = unlimited), `subscription` |
-| `PUT /api/user/profile` | `name` |
-| `GET /api/user/stats` | `totalContents`, `favorites`, `shared`, `public`, `storageBytes`, `types[]` and `tags[]` as `{ name, count }` |
-| `GET /api/user/activity` | Latest 20: `action`, `title`, `createdAt` |
-| `GET /api/user/export` | JSON download. Doesn't include the uploaded files |
-| `DELETE /api/user` | `password`, if the account has one. Permanent; also cancels the subscription |
+| `answer` | Written by an AI model. Can contain Markdown |
+| `index` | What `[1]` in the answer refers to. The answer might not cite every source, and could contain a number with no source: leave that one as text |
+| `contentId` | The item, always one of your own. **Several sources can share it**, so use `index` as the list key |
+| `title`, `contentType` | `contentType` is missing, and `title` falls back to `source`, if the item was deleted a moment ago |
+| `page` | PDFs only, otherwise `null` |
+| `score` | Similarity, about 0 to 1 (rarely below 0). For ordering, not a confidence |
+| `snippet` | The first 300 characters of the passage |
+
+- Uses only your own `ready` items, at most 5 passages, best match first.
+- With nothing indexed, `sources` is `[]` and `answer` says that nothing was found. That is a `200`.
+- The closest passages are returned even when they aren't relevant; the answer then says so.
+- Each question stands alone. The API keeps no conversation or history, and doesn't stream.
+- Answers usually take a few seconds and can take up to 90, so show a loading state.
+
+Errors: `400` empty or too long, `429`, `503` the AI provider or processing service is unavailable or
+not configured.
+
+---
+
+## User and account
+
+### Profile
+
+`GET /api/user/profile` (the same as `GET /api/auth/me`), and `PUT /api/user/profile` with
+`{ "name": "Ada" }` (required, at most 100 characters), both return:
+
+```json
+{
+  "success": true,
+  "data": {
+    "_id": "665f...",
+    "name": "Ada",
+    "email": "ada@example.com",
+    "avatar": "https://...",
+    "createdAt": "2026-01-31T09:30:00.000Z",
+    "updatedAt": "2026-01-31T09:30:00.000Z",
+    "providers": ["google"],
+    "hasPassword": false,
+    "plan": "premium",
+    "contentLimit": null,
+    "subscription": {
+      "plan": "premium",
+      "status": "active",
+      "currentPeriodEnd": "2026-02-28T09:30:00.000Z"
+    }
+  }
+}
+```
+
+| Field | Notes |
+|---|---|
+| `avatar` | Only from Google or GitHub, otherwise missing. Can't be uploaded or changed |
+| `providers` | `[]`, or `google` and/or `github` |
+| `hasPassword` | Whether to ask for the current password when changing it or deleting the account. **Don't work this out from `providers`**: an account can have both |
+| `plan` | **What the user is entitled to now:** `free`, `premium` or `pro`. Use this one for the UI |
+| `contentLimit` | Items allowed: `50` on free, `null` for unlimited |
+| `subscription` | The Stripe record, or `null`. Use it only for billing details |
+
+The email address can't be changed.
+
+`subscription.plan` can differ from `plan`: after a failed payment it is still `premium` with status
+`past_due`, while `plan` is `free`. After starting a checkout without paying it is `free` / `active`
+with no `currentPeriodEnd`. `status` is one of `active`, `trialing`, `past_due`, `unpaid`, `canceled`,
+`incomplete`, `incomplete_expired`, `paused`.
+
+### Usage
+
+`GET /api/user/stats`
+
+```json
+{
+  "success": true,
+  "data": {
+    "totalContents": 42,
+    "favorites": 5,
+    "shared": 3,
+    "public": 1,
+    "storageBytes": 73400320,
+    "types": [{ "name": "pdf", "count": 20 }],
+    "tags": [{ "name": "ai", "count": 11 }]
+  }
+}
+```
+
+- Covers your own items in every status. `shared` counts items you shared with others.
+- `types` and `tags` are the 10 most used. A type's `name` is a `fileType`, or the `contentType` for
+  links; both work as `?type=` in lists.
+- For a usage bar, compare `totalContents` with the profile's `contentLimit`. There is no storage limit.
+
+### Activity
+
+`GET /api/user/activity` → the latest 20 entries, newest first. Not paged.
+
+```json
+{ "_id": "665f...", "action": "add_content", "content": "665f...", "title": "Biology notes",
+  "createdAt": "2026-01-31T09:30:00.000Z" }
+```
+
+`action` is `add_content`, `edit_content`, `delete_content`, `share_content` or `favorite_content`.
+`content` may point to an item that no longer exists; `title` is a copy, so it still reads well.
+Entries also have `user`, `updatedAt` and `__v`, which can be ignored.
+
+### Export
+
+`GET /api/user/export` → the file `second-brain-export.json`. Needs the auth header, so download it
+as a blob. It is **not** wrapped in `success` / `data`:
+
+```json
+{ "exportedAt": "...", "user": {}, "folders": [], "contents": [], "activity": [] }
+```
+
+Contains details about the items, not the uploaded files or the text inside them.
+
+### Delete the account
+
+`DELETE /api/user` with `{ "password": "..." }`, needed only when `hasPassword` is `true`
+→ `{ "success": true, "message": "Account deleted" }`
+
+Permanent and immediate: cancels the subscription and deletes all content. Ask for confirmation, and
+clear the token afterwards.
+
+Errors: `403` wrong password, `429`, `502` the subscription couldn't be cancelled, so **nothing was
+deleted**.
+
+---
 
 ## Billing
 
-| Endpoint | Body | Returns |
-|---|---|---|
-| `POST /api/billing/create-checkout-session` | `plan` (`premium`, `pro`), `period?` (`monthly`, `yearly`), `successUrl?`, `cancelUrl?` | `url` to navigate to |
-| `POST /api/billing/customer-portal` | `returnUrl?` | `url` to navigate to |
+Payment happens on Stripe's own pages. The frontend never handles card details and needs no Stripe key.
 
-Return URLs must be on `CLIENT_URL`. The plan changes when Stripe's webhook arrives, which can be a
-moment after the user returns, so re-read the profile.
+### Start a subscription
+
+`POST /api/billing/create-checkout-session`
+
+| Body field | |
+|---|---|
+| `plan` | `premium` or `pro` |
+| `period` | `monthly` (default) or `yearly` |
+| `successUrl` | Default `<CLIENT_URL>/settings?checkout=success` |
+| `cancelUrl` | Default `<CLIENT_URL>/pricing` |
+
+`200` → `{ "success": true, "id": "cs_...", "url": "https://checkout.stripe.com/..." }`. Navigate to `url`.
+
+Errors: `400` unknown plan, no price configured for that plan and period, or a return URL outside
+`CLIENT_URL`. `409` already subscribed: send the user to the portal instead. `503` billing isn't
+configured.
+
+**After payment:** the plan changes when Stripe notifies the API, usually within seconds of the user
+returning. Reload the profile every few seconds until `plan` changes, and don't treat
+`?checkout=success` as proof of payment.
+
+### Manage a subscription
+
+`POST /api/billing/customer-portal` with optional `returnUrl` (default `<CLIENT_URL>/settings`)
+→ `{ "success": true, "url": "https://billing.stripe.com/..." }`. Navigate to `url`.
+
+For changing plan, cancelling, payment methods and invoices. Errors: `400` this user has never started
+a checkout, or a return URL outside `CLIENT_URL`. `503` billing isn't configured.
+
+### Not for the frontend
+
+`POST /api/billing/webhook` is called by Stripe and rejects anything without Stripe's signature.
+
+The API doesn't provide prices. Amounts on the pricing page are the frontend's own text and have to be
+kept equal to the prices set up in Stripe. The only difference between plans that the API enforces is
+the 50-item limit on free.
+
+---
+
+## Health
+
+`GET /health` → `200 { "status": "healthy" }`, or `503 { "status": "unhealthy" }` when the database is
+unreachable. No auth. It doesn't check the AI service. `GET /` returns a welcome message.
+
+---
+
+## Frontend integration notes
+
+| Topic | Correct handling |
+|---|---|
+| Ids | Use `_id` everywhere. `sources[].contentId` is the same value |
+| Dates | `new Date(value)`; show in the user's time zone |
+| Link types | Don't rely on `contentType` until the item is `ready` |
+| Folder on an item | An id. Look the name up in `GET /api/folders` |
+| Favorites | `PUT` with `isFavorite`; there is no separate endpoint |
+| Public | `PUT` with `isPublic`; there is no separate endpoint |
+| Upload response | `201` means saved, not searchable. Add it to the list and start polling |
+| Processing states | Handle all six in the table above. `deleting` is internal and never returned |
+| Password fields | Decide with `hasPassword` |
+| Plan checks | Use `plan`, not `subscription.plan` |
+| After changes | Reload folders (`itemCount`) and stats after adding, moving or deleting |
+
+## Not available
+
+The API has none of these. Hide them in the UI rather than showing made-up data:
+
+- Password reset and email verification (no email is sent at all), changing the email, uploading an avatar
+- Linking Google or GitHub from the settings page, two-factor login, a list of active sessions
+- Notifications, likes, comments, team workspaces, sharing with edit rights, anonymous links
+- Nested folders, bulk actions, sorting options, undoing a delete, editing a note's text
+- Chat history, streamed answers, limiting a search to one folder or item
+- Similarity between items (a graph can only connect them by tags and folders)
+- Prices, invoices and "cancels on" dates (Stripe's portal has them), live updates (poll instead)

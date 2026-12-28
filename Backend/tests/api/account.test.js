@@ -217,3 +217,22 @@ test('unknown routes and malformed JSON get JSON errors', async () => {
   assert.equal((await request.get('/api/nope').expect(404)).body.success, false);
   assert.equal((await login('{bad').set('Content-Type', 'application/json').expect(400)).body.success, false);
 });
+
+test('API.md documents every route, and no others', () => {
+  const routes = new Set();
+  const walk = (stack, prefix) => stack.forEach((layer) => {
+    if (layer.route) {
+      for (const method of Object.keys(layer.route.methods)) {
+        routes.add(`${method.toUpperCase()} ${(prefix + layer.route.path).replace(/(.)\/$/, '$1')}`);
+      }
+    } else if (layer.handle.stack) {
+      const [, mount] = /^\/\^(.*?)\\\/\?\(\?=/.exec(String(layer.regexp)) || [];
+      walk(layer.handle.stack, (mount || '').replaceAll('\\/', '/'));
+    }
+  });
+  walk(require('../../app')._router.stack, '');
+  const text = require('fs').readFileSync(require('path').join(__dirname, '../../API.md'), 'utf8');
+  const documented = new Set(text.match(/\b(GET|POST|PUT|DELETE) \/[\w/:-]*/g));
+  assert.ok(routes.size > 30);
+  assert.deepEqual([...documented].sort(), [...routes].sort());
+});

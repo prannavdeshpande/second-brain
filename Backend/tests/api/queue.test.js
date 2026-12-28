@@ -166,10 +166,7 @@ test('a worker that lost its lease cannot commit or release the job', async () =
   await reaches(item._id, 'ready');
   await settled(item._id);
   assert.equal((await Content.findById(item._id)).contentType, 'url'); // not the stale worker's result
-  // A third attempt is allowed: this lease is so short that a busy machine can outlast it.
-  const generations = ml.of('ingest').map((c) => c.generation);
-  assert.deepEqual(generations, generations.map((_, i) => i + 1));
-  assert.ok(generations.length >= 2);
+  assert.deepEqual(ml.of('ingest').map((c) => c.generation), [1, 2]);
 });
 
 test('shutdown returns running work to the queue without using an attempt', async () => {
@@ -192,7 +189,7 @@ test('an item saved without a job is found by the sweep', async () => {
 });
 
 test('long work keeps its lease', async () => {
-  ml.ingest = async () => { await new Promise((r) => { setTimeout(r, 1000); }); return [200, { type: 'url' }]; };
+  ml.ingest = async () => { await new Promise((r) => { setTimeout(r, 2600); }); return [200, { type: 'url' }]; };
   const item = await addUrl();
   await reaches(item._id, 'ready');
   assert.equal(ml.of('ingest').length, 1);

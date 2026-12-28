@@ -82,27 +82,76 @@ The ML service must run as **one process**. The API and workers can run as sever
 
 ## Setup
 
-Needs Node.js 20.19+, Python 3.10+, MongoDB 5+ and, for text in images, Tesseract.
+| Needs | Version | For |
+|---|---|---|
+| Node.js | 20.19 or newer | API and worker |
+| Python | 3.10 or newer | ML service |
+| MongoDB | 5 or newer | All data, the job queue and uploads waiting to be indexed |
+| Tesseract | any | Only for reading text in images |
+| ffmpeg and `pip install openai-whisper` | any | Only for audio and video |
+
+**1. MongoDB.** Any of these works; there is nothing to create first:
+
+```bash
+docker run -d --name second-brain-mongo -p 27017:27017 -v second-brain-mongo:/data/db mongo:7
+# or a local install, or a MongoDB Atlas cluster (put its connection string in MONGO_URI)
+```
+
+The API creates the collections, runs `migrations/` once each and builds the indexes every time it
+starts. If MongoDB can't be reached, it prints `Startup failed` and exits.
+
+**2. Configuration**
 
 ```bash
 cd Backend
-cp .env.example .env    # fill in the three required values
+cp .env.example .env
+```
+
+| Variable | Without it |
+|---|---|
+| `MONGO_URI` | **Required.** The API won't start |
+| `JWT_SECRET` | **Required**, at least 32 characters: `openssl rand -hex 32` |
+| `ML_API_KEY` | **Required.** Any long random value; both services read it from the same `.env` |
+| `GOOGLE_API_KEY` | Indexing works, but AI search returns 503 once it finds matching content |
+| `RAPIDAPI_KEY` | YouTube, X and Instagram links fail; other links work |
+| `S3_BUCKET_NAME` | Originals are kept in `./local_storage` |
+| `GOOGLE_CLIENT_*`, `GITHUB_CLIENT_*` | That login returns 503; email and password still work |
+| `STRIPE_*` | Billing returns 503; everyone is on the free plan |
+
+`.env.example` explains the rest. `CLIENT_URL` must match the address in the browser exactly:
+`http://127.0.0.1:8080` and `http://localhost:8080` are different origins.
+
+**3. Install and run**
+
+```bash
 npm install
 python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 ```
 
-Run each in its own terminal:
+Run each in its own terminal, both from `Backend/`:
 
 ```bash
 .venv/bin/python main.py    # ML service on :8000; downloads an 80 MB model on first use
 npm run dev                 # API and worker on :5001
 ```
 
+Check them with `curl localhost:5001/health` and `curl localhost:8000/health`.
+
 To run workers separately, set `RUN_WORKER=false` for the API and start `npm run worker`.
 
-Database migrations and indexes are applied at startup.
+**4. Optional services**
 
-Audio and video also need `pip install openai-whisper` and ffmpeg.
+- **Google / GitHub login:** register `<API_URL>/api/auth/google/callback` or
+  `<API_URL>/api/auth/github/callback` as the callback URL.
+- **Stripe:** send `checkout.session.completed` and `customer.subscription.created`, `.updated` and
+  `.deleted` to `<API_URL>/api/billing/webhook`. Locally:
+  `stripe listen --forward-to localhost:5001/api/billing/webhook`, which prints the webhook secret.
+
+### In production
+
+Serve the API and frontend over HTTPS, set `NODE_ENV=production`, set `TRUST_PROXY` to the number of
+proxies in front of the API (otherwise all visitors share one login rate limit), and never expose the
+ML service to the internet. Rate limits are counted per API process.
 
 ---
 

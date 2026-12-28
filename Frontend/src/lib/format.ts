@@ -152,17 +152,17 @@ export function getContentKindInfo(contentType?: ContentType, fileType?: string)
   if (ext === "md") {
     return {
       label: "Markdown",
-      colorClass: "text-violet-400",
-      badgeBgClass: "bg-violet-500/10 border-violet-500/25 text-violet-300",
-      dotColor: "#a78bfa",
+      colorClass: "text-tertiary",
+      badgeBgClass: "bg-surface-high border-border text-tertiary",
+      dotColor: "#FFB3B1",
     };
   }
   if (ext === "txt" || ext === "docx") {
     return {
       label: ext.toUpperCase(),
-      colorClass: "text-indigo-400",
-      badgeBgClass: "bg-indigo-500/10 border-indigo-500/25 text-indigo-300",
-      dotColor: "#818cf8",
+      colorClass: "text-primary",
+      badgeBgClass: "bg-surface-high border-border text-primary",
+      dotColor: "#1A73E8",
     };
   }
   if (IMAGE_EXTS.has(ext)) {
@@ -200,9 +200,9 @@ export function getContentKindInfo(contentType?: ContentType, fileType?: string)
   if (contentType === "file") {
     return {
       label: ext ? ext.toUpperCase() : "File",
-      colorClass: "text-indigo-400",
-      badgeBgClass: "bg-indigo-500/10 border-indigo-500/25 text-indigo-300",
-      dotColor: "#818cf8",
+      colorClass: "text-primary",
+      badgeBgClass: "bg-surface-high border-border text-primary",
+      dotColor: "#1A73E8",
     };
   }
   return {
