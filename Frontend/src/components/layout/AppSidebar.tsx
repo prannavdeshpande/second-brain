@@ -2,6 +2,7 @@ import React from "react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import {
+  BookOpen,
   ChevronLeft,
   ChevronRight,
   CircleUserRound,
@@ -85,7 +86,8 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
     { to: "/ask", label: "Ask My Brain", icon: Sparkles },
     { to: "/graph", label: "Knowledge Graph", icon: Network },
     { to: "/library", label: "Content Library", icon: Folders, badge: totalContents },
-    { label: "Upload", icon: Upload, onClick: onOpenAdd },
+    { to: "/upload", label: "Upload", icon: Upload },
+    { to: "/docs", label: "Documentation", icon: BookOpen },
   ];
 
   const planLabel =
@@ -326,10 +328,11 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
         </NavLink>
 
         <NavLink
-          to="/settings?tab=overview"
+          to="/profile"
           onClick={onNavigate}
           className={cn(
             "flex items-center gap-2.5 rounded px-2.5 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-surface-low hover:text-foreground",
+            location.pathname === "/profile" && "bg-surface-high text-foreground",
             isCollapsed && "justify-center px-2",
           )}
         >

@@ -1,5 +1,6 @@
-import React, { useState } from "react";
-import { Globe, Loader2, Share2, UserMinus, UserPlus, Users } from "lucide-react";
+import React, { useEffect, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { AlertCircle, Globe, Loader2, Share2, UserMinus, UserPlus, Users } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -12,6 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Separator } from "@/components/ui/separator";
+import { Skeleton } from "@/components/ui/skeleton";
 import { contentApi } from "@/lib/api";
 import type { ContentItem } from "@/types/api";
 import { toast } from "sonner";
@@ -29,15 +31,29 @@ export const ShareContentDialog: React.FC<ShareContentDialogProps> = ({
   item,
   onUpdated,
 }) => {
+  const queryClient = useQueryClient();
   const [email, setEmail] = useState("");
   const [sharing, setSharing] = useState(false);
   const [togglingPublic, setTogglingPublic] = useState(false);
   const [removingId, setRemovingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  useEffect(() => {
+    if (!open) {
+      setEmail("");
+      setError(null);
+    }
+  }, [open]);
+
+  const sharesQuery = useQuery({
+    queryKey: ["content-shares", item?._id],
+    queryFn: async () => (await contentApi.listShares(item!._id)).data,
+    enabled: Boolean(open && item?._id && item.isOwner),
+  });
+
   if (!item) return null;
 
-  const sharedWith = item.sharedWith || [];
+  const recipients = sharesQuery.data ?? [];
 
   const handleShare = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -50,6 +66,7 @@ export const ShareContentDialog: React.FC<ShareContentDialogProps> = ({
       toast.success(`Shared with ${trimmed}`);
       setEmail("");
       onUpdated(res.data);
+      void queryClient.invalidateQueries({ queryKey: ["content-shares", item._id] });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not share this item.");
     } finally {
@@ -57,12 +74,13 @@ export const ShareContentDialog: React.FC<ShareContentDialogProps> = ({
     }
   };
 
-  const handleUnshare = async (userId: string) => {
+  const handleUnshare = async (userId: string, recipientEmail: string) => {
     setRemovingId(userId);
     try {
       const res = await contentApi.unshare(item._id, userId);
-      toast.success("Access revoked");
+      toast.success(`Removed access for ${recipientEmail}`);
       onUpdated(res.data);
+      void queryClient.invalidateQueries({ queryKey: ["content-shares", item._id] });
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to remove user.");
     } finally {
@@ -120,13 +138,13 @@ export const ShareContentDialog: React.FC<ShareContentDialogProps> = ({
           <Separator />
 
           {/* Public toggle */}
-          <div className="flex items-center justify-between gap-4 rounded-xl border border-border bg-secondary/40 p-3.5">
+          <div className="flex items-center justify-between gap-4 rounded-lg border border-border bg-surface-container p-3.5">
             <div className="flex items-start gap-2.5">
               <Globe className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
               <div>
-                <p className="text-sm font-medium">Public visibility</p>
+                <p className="text-sm font-medium text-foreground">Public visibility</p>
                 <p className="text-xs text-muted-foreground">
-                  Allow signed-in users to discover this item in the Public feed once indexed.
+                  Allow signed-in users to discover this item in the Public feed once ready.
                 </p>
               </div>
             </div>
@@ -138,34 +156,56 @@ export const ShareContentDialog: React.FC<ShareContentDialogProps> = ({
             />
           </div>
 
-          {/* Shared with list */}
+          {/* Shared with list (real emails from GET /api/content/:id/share) */}
           <div className="space-y-2">
             <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
               <Users className="h-3.5 w-3.5" />
-              Shared with ({sharedWith.length})
+              Shared with ({sharesQuery.isLoading ? "…" : recipients.length})
             </div>
-            {sharedWith.length === 0 ? (
+
+            {sharesQuery.isLoading ? (
+              <div className="space-y-1.5">
+                <Skeleton className="h-10 rounded-lg" />
+                <Skeleton className="h-10 rounded-lg" />
+              </div>
+            ) : sharesQuery.isError ? (
+              <div className="flex items-start gap-2 rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2.5 text-xs text-destructive">
+                <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                <span className="flex-1">
+                  {sharesQuery.error instanceof Error
+                    ? sharesQuery.error.message
+                    : "Could not load collaborators."}
+                </span>
+                <button
+                  type="button"
+                  className="font-medium underline"
+                  onClick={() => sharesQuery.refetch()}
+                >
+                  Retry
+                </button>
+              </div>
+            ) : recipients.length === 0 ? (
               <p className="rounded-lg border border-dashed border-border px-3 py-4 text-center text-xs text-muted-foreground">
                 Only you have direct access right now.
               </p>
             ) : (
-              <div className="max-h-40 space-y-1.5 overflow-y-auto">
-                {sharedWith.map((userId) => (
+              <div className="max-h-44 space-y-1.5 overflow-y-auto">
+                {recipients.map((recipient) => (
                   <div
-                    key={userId}
-                    className="flex items-center justify-between rounded-lg border border-border/80 bg-secondary/30 px-3 py-2 text-xs"
+                    key={recipient._id}
+                    className="flex items-center justify-between gap-2 rounded-lg border border-border bg-surface-container px-3 py-2 text-xs"
                   >
-                    <span className="truncate font-mono text-muted-foreground" title={userId}>
-                      User · {userId.slice(-8)}
+                    <span className="min-w-0 truncate font-medium text-foreground">
+                      {recipient.email}
                     </span>
                     <Button
                       variant="ghost"
                       size="sm"
-                      disabled={removingId === userId}
-                      className="h-7 px-2 text-destructive hover:bg-destructive/15 hover:text-destructive"
-                      onClick={() => handleUnshare(userId)}
+                      disabled={removingId === recipient._id}
+                      className="h-7 shrink-0 px-2 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                      onClick={() => handleUnshare(recipient._id, recipient.email)}
                     >
-                      {removingId === userId ? (
+                      {removingId === recipient._id ? (
                         <Loader2 className="h-3.5 w-3.5 animate-spin" />
                       ) : (
                         <UserMinus className="h-3.5 w-3.5" />
@@ -175,11 +215,6 @@ export const ShareContentDialog: React.FC<ShareContentDialogProps> = ({
                   </div>
                 ))}
               </div>
-            )}
-            {sharedWith.length > 0 && (
-              <p className="text-[11px] text-muted-foreground/80">
-                Note: The API currently returns collaborator IDs rather than display names on content items.
-              </p>
             )}
           </div>
         </div>

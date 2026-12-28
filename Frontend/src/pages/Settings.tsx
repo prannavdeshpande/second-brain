@@ -129,8 +129,7 @@ const Settings: React.FC = () => {
 
   const stats = statsQuery.data;
   const activities = activityQuery.data ?? [];
-  const hasOAuthOnly =
-    Boolean(user?.providers && user.providers.length > 0) && !currentPassword;
+  const hasPassword = Boolean(user?.hasPassword);
 
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -157,20 +156,31 @@ const Settings: React.FC = () => {
       toast.error("New password must be at least 8 characters.");
       return;
     }
+    if (new TextEncoder().encode(newPassword).length > 72) {
+      toast.error("Password must be at most 72 bytes.");
+      return;
+    }
     if (newPassword !== confirmNewPassword) {
       toast.error("New passwords do not match.");
       return;
     }
     setSavingPassword(true);
     try {
-      const res = await authApi.changePassword({ currentPassword, newPassword });
+      const payload = hasPassword
+        ? { currentPassword, newPassword }
+        : { newPassword };
+      const res = await authApi.changePassword(payload);
       await acceptToken(res.token);
       setCurrentPassword("");
       setNewPassword("");
       setConfirmNewPassword("");
-      toast.success("Password updated. Other sessions have been signed out.");
+      toast.success(
+        hasPassword
+          ? "Password updated. Other sessions have been signed out."
+          : "Password added. You can now sign in with email or OAuth.",
+      );
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Could not change password.");
+      toast.error(err instanceof Error ? err.message : "Could not update password.");
     } finally {
       setSavingPassword(false);
     }
@@ -216,9 +226,13 @@ const Settings: React.FC = () => {
   };
 
   const handleDeleteAccount = async () => {
+    if (hasPassword && !deletePassword) {
+      toast.error("Please enter your password to confirm deletion.");
+      return;
+    }
     setDeleteBusy(true);
     try {
-      await userApi.deleteAccount(deletePassword || undefined);
+      await userApi.deleteAccount(hasPassword ? deletePassword : undefined);
       queryClient.clear();
       logout();
       toast.success("Your account has been permanently deleted");
@@ -408,25 +422,30 @@ const Settings: React.FC = () => {
 
               <Card className="border-border/80 bg-card/85">
                 <CardHeader>
-                  <CardTitle className="text-base">Change password</CardTitle>
+                  <CardTitle className="text-base">
+                    {hasPassword ? "Change password" : "Set a password"}
+                  </CardTitle>
                   <CardDescription>
-                    Updating your password signs out all older sessions automatically.
-                    {hasOAuthOnly && " If this account uses OAuth only, password change will not apply."}
+                    {hasPassword
+                      ? "Updating your password signs out all other sessions automatically."
+                      : "Your account currently signs in with single sign-on. Add a password so you can also sign in with email."}
                   </CardDescription>
                 </CardHeader>
                 <CardContent>
                   <form onSubmit={handleChangePassword} className="space-y-4">
-                    <div className="space-y-2">
-                      <Label htmlFor="current-password">Current password</Label>
-                      <Input
-                        id="current-password"
-                        type="password"
-                        autoComplete="current-password"
-                        value={currentPassword}
-                        onChange={(e) => setCurrentPassword(e.target.value)}
-                        required
-                      />
-                    </div>
+                    {hasPassword && (
+                      <div className="space-y-2">
+                        <Label htmlFor="current-password">Current password</Label>
+                        <Input
+                          id="current-password"
+                          type="password"
+                          autoComplete="current-password"
+                          value={currentPassword}
+                          onChange={(e) => setCurrentPassword(e.target.value)}
+                          required
+                        />
+                      </div>
+                    )}
                     <div className="grid gap-4 sm:grid-cols-2">
                       <div className="space-y-2">
                         <Label htmlFor="new-password">New password (min. 8 chars)</Label>
@@ -455,7 +474,7 @@ const Settings: React.FC = () => {
                     </div>
                     <Button type="submit" variant="outline" disabled={savingPassword}>
                       {savingPassword && <Loader2 className="h-4 w-4 animate-spin" />}
-                      Update password
+                      {hasPassword ? "Update password" : "Add password"}
                     </Button>
                   </form>
                 </CardContent>
@@ -633,18 +652,20 @@ const Settings: React.FC = () => {
               This deletes your profile, folders, activity log, indexed content, and cancels any active Stripe subscription. This action cannot be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
-          <div className="space-y-2 py-2">
-            <Label htmlFor="delete-confirm-password">
-              Password (required if your account has a password)
-            </Label>
-            <Input
-              id="delete-confirm-password"
-              type="password"
-              placeholder="Enter your password"
-              value={deletePassword}
-              onChange={(e) => setDeletePassword(e.target.value)}
-            />
-          </div>
+          {hasPassword && (
+            <div className="space-y-2 py-2">
+              <Label htmlFor="delete-confirm-password">Password</Label>
+              <Input
+                id="delete-confirm-password"
+                type="password"
+                autoComplete="current-password"
+                placeholder="Enter your password to confirm"
+                value={deletePassword}
+                onChange={(e) => setDeletePassword(e.target.value)}
+                required
+              />
+            </div>
+          )}
           <AlertDialogFooter>
             <AlertDialogCancel disabled={deleteBusy}>Cancel</AlertDialogCancel>
             <AlertDialogAction

@@ -1,23 +1,31 @@
+import React, { Suspense, lazy } from "react";
+import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { Loader2 } from "lucide-react";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { AuthProvider } from "@/contexts/AuthContext";
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
 import { ErrorBoundary } from "@/components/common/ErrorBoundary";
 import { AppLayout } from "@/components/layout/AppLayout";
 
+// Eagerly loaded landing & auth entry routes for instant first paint
 import Landing from "./pages/Landing";
 import Login from "./pages/Login";
 import Signup from "./pages/Signup";
 import AuthCallback from "./pages/AuthCallback";
-import Dashboard from "./pages/Dashboard";
-import ContentLibrary from "./pages/ContentLibrary";
-import AskBrain from "./pages/AskBrain";
-import KnowledgeGraph from "./pages/KnowledgeGraph";
-import Settings from "./pages/Settings";
-import Pricing from "./pages/Pricing";
 import NotFound from "./pages/NotFound";
+
+// Lazy-loaded workspace & secondary routes to keep initial bundle lean
+const Dashboard = lazy(() => import("./pages/Dashboard"));
+const ContentLibrary = lazy(() => import("./pages/ContentLibrary"));
+const AskBrain = lazy(() => import("./pages/AskBrain"));
+const KnowledgeGraph = lazy(() => import("./pages/KnowledgeGraph"));
+const UploadPage = lazy(() => import("./pages/UploadPage"));
+const Documentation = lazy(() => import("./pages/Documentation"));
+const Profile = lazy(() => import("./pages/Profile"));
+const Settings = lazy(() => import("./pages/Settings"));
+const Pricing = lazy(() => import("./pages/Pricing"));
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -29,9 +37,18 @@ const queryClient = new QueryClient({
   },
 });
 
+const RouteFallback = () => (
+  <div className="flex min-h-[40vh] items-center justify-center gap-2 text-sm text-muted-foreground">
+    <Loader2 className="h-4 w-4 animate-spin text-primary" />
+    Loading view...
+  </div>
+);
+
 const ProtectedPage = ({ children }: { children: React.ReactNode }) => (
   <ProtectedRoute>
-    <AppLayout>{children}</AppLayout>
+    <AppLayout>
+      <Suspense fallback={<RouteFallback />}>{children}</Suspense>
+    </AppLayout>
   </ProtectedRoute>
 );
 
@@ -48,7 +65,14 @@ const App = () => (
               <Route path="/login" element={<Login />} />
               <Route path="/signup" element={<Signup />} />
               <Route path="/auth/callback" element={<AuthCallback />} />
-              <Route path="/pricing" element={<Pricing />} />
+              <Route
+                path="/pricing"
+                element={
+                  <Suspense fallback={<RouteFallback />}>
+                    <Pricing />
+                  </Suspense>
+                }
+              />
 
               {/* Authenticated workspace routes */}
               <Route
@@ -80,6 +104,30 @@ const App = () => (
                 element={
                   <ProtectedPage>
                     <KnowledgeGraph />
+                  </ProtectedPage>
+                }
+              />
+              <Route
+                path="/upload"
+                element={
+                  <ProtectedPage>
+                    <UploadPage />
+                  </ProtectedPage>
+                }
+              />
+              <Route
+                path="/docs"
+                element={
+                  <ProtectedPage>
+                    <Documentation />
+                  </ProtectedPage>
+                }
+              />
+              <Route
+                path="/profile"
+                element={
+                  <ProtectedPage>
+                    <Profile />
                   </ProtectedPage>
                 }
               />

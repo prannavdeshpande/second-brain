@@ -37,10 +37,17 @@ export interface UserProfile {
   email: string;
   avatar?: string;
   providers?: Array<"google" | "github">;
+  hasPassword: boolean;
   plan: PlanId;
   contentLimit: number | null;
   subscription?: SubscriptionInfo | null;
   createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface ShareRecipient {
+  _id: string;
+  email: string;
 }
 
 export interface ContentOwner {
