@@ -1,54 +1,59 @@
+const bcrypt = require('bcryptjs');
 const User = require('../models/User');
-const jwt = require('jsonwebtoken');
+const { signToken } = require('../middleware/authMiddleware');
+const { HttpError, str } = require('../utils/http');
 
-// Generate JWT
-const getSignedJwtToken = (id) => {
-  return jwt.sign({ id }, process.env.JWT_SECRET, {
-    expiresIn: '30d',
-  });
-};
+// Compared against when there is no such user, so both cases take as long.
+const DUMMY_HASH = bcrypt.hashSync('no such user', 10);
 
-exports.getMe = async (req, res) => {
-  try {
-    // req.user is populated by the 'protect' middleware
-    const user = await User.findById(req.user.id).populate('subscription');
-    if (!user) {
-      return res.status(404).json({ success: false, message: 'User not found' });
-    }
-    res.status(200).json({ success: true, data: user });
-  } catch (error) {
-    res.status(500).json({ success: false, message: 'Server Error' });
-  }
+function readPassword(value, name = 'Password') {
+  if (typeof value !== 'string' || value.length < 8) throw new HttpError(400, `${name} must be at least 8 characters`);
+  // bcrypt ignores everything after 72 bytes
+  if (Buffer.byteLength(value) > 72) throw new HttpError(400, `${name} must be at most 72 bytes`);
+  return value;
+}
+
+exports.checkPassword = async (user, password) => {
+  const matches = await bcrypt.compare(typeof password === 'string' ? password : '', user?.password || DUMMY_HASH);
+  return Boolean(user?.password) && matches;
 };
 
 exports.register = async (req, res) => {
+  const email = str(req.body.email, 'Email', { required: true, max: 254 });
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new HttpError(400, 'Enter a valid email address');
+  const password = readPassword(req.body.password);
+  const name = str(req.body.name, 'Name', { max: 100 });
+  let user;
   try {
-    const { email, password } = req.body;
-    const user = await User.create({ email, password });
-    const token = getSignedJwtToken(user._id);
-    res.status(201).json({ success: true, token });
+    user = await User.create({ email, password, name });
   } catch (error) {
-    res.status(400).json({ success: false, message: error.message });
+    if (error.code === 11000) throw new HttpError(409, 'An account with this email already exists');
+    throw error;
   }
+  res.status(201).json({ success: true, token: signToken(user) });
 };
 
 exports.login = async (req, res) => {
-  try {
-    const { email, password } = req.body;
+  const email = str(req.body.email, 'Email', { required: true, max: 254 });
+  const user = await User.findOne({ email }).select('+password');
+  if (!await exports.checkPassword(user, req.body.password)) throw new HttpError(401, 'Invalid credentials');
+  res.json({ success: true, token: signToken(user) });
+};
 
-    if (!email || !password) {
-      return res.status(400).json({ success: false, message: 'Please provide email and password' });
-    }
-
-    const user = await User.findOne({ email }).select('+password');
-
-    if (!user || !(await user.matchPassword(password))) {
-      return res.status(401).json({ success: false, message: 'Invalid credentials' });
-    }
-
-    const token = getSignedJwtToken(user._id);
-    res.status(200).json({ success: true, token });
-  } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+/** Changing the password signs out every other session. */
+exports.changePassword = async (req, res) => {
+  const user = await User.findById(req.user.id).select('+password');
+  // Accounts created through Google or GitHub have no password to confirm yet.
+  if (user.password && !await exports.checkPassword(user, req.body.currentPassword)) {
+    throw new HttpError(403, 'Current password is incorrect');
   }
+  user.password = readPassword(req.body.newPassword, 'New password');
+  user.tokenVersion += 1;
+  await user.save();
+  res.json({ success: true, token: signToken(user) });
+};
+
+exports.logoutAll = async (req, res) => {
+  await User.updateOne({ _id: req.user.id }, { $inc: { tokenVersion: 1 } });
+  res.json({ success: true });
 };

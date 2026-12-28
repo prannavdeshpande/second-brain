@@ -1,17 +1,42 @@
-const multer = require('multer');
 const path = require('path');
+const multer = require('multer');
+const uploads = require('../services/uploads');
+const { HttpError } = require('../utils/http');
 
-// Use memory storage to handle the file as a buffer
-// This is efficient because we are just forwarding it to another service
-const storage = multer.memoryStorage();
+// Keep in step with extract.py
+const EXTENSIONS = new Set([
+  'pdf', 'docx', 'txt', 'md',
+  'jpg', 'jpeg', 'png', 'gif', 'bmp', 'tiff', 'webp',
+  'mp3', 'mp4', 'wav', 'm4a', 'flac', 'ogg',
+]);
 
-const upload = multer({
-  storage: storage,
-  limits: { fileSize: 50 * 1024 * 1024 }, // 50MB file size limit
-  fileFilter: function (req, file, cb) {
-    // You can add file type checks here if needed
-    cb(null, true);
+const extensionOf = (name) => path.extname(name).slice(1).toLowerCase();
+
+const storage = {
+  _handleFile(req, file, cb) {
+    const upload = uploads.write(file.originalname);
+    const discard = () => upload.abort().catch(() => {});
+    file.stream.on('error', (error) => { discard(); cb(error); });
+    // The client went away part-way through.
+    req.once('close', () => { if (!req.complete) discard(); });
+    upload.on('error', cb);
+    upload.on('finish', () => cb(null, {
+      id: upload.id, size: upload.length, extension: extensionOf(file.originalname),
+    }));
+    file.stream.pipe(upload);
+  },
+  _removeFile(req, file, cb) {
+    uploads.remove(file.id).then(() => cb(null), cb);
+  },
+};
+
+module.exports = multer({
+  storage,
+  defParamCharset: 'utf8',
+  limits: { fileSize: 50 * 1024 * 1024, files: 1 },
+  fileFilter(req, file, cb) {
+    const extension = extensionOf(file.originalname);
+    if (EXTENSIONS.has(extension)) cb(null, true);
+    else cb(new HttpError(415, `Files of type .${extension} are not supported`));
   },
 });
-
-module.exports = upload;

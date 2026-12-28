@@ -1,101 +1,82 @@
-const GoogleStrategy = require('passport-google-oauth20').Strategy;
-const GitHubStrategy = require('passport-github2').Strategy;
-const mongoose = require('mongoose');
+const crypto = require('crypto');
+const { Strategy: GoogleStrategy } = require('passport-google-oauth20');
+const { Strategy: GitHubStrategy } = require('passport-github2');
 const User = require('../models/User');
+const { google, github, apiUrl, production } = require('./env');
 
-module.exports = function (passport) {
-  // Google OAuth Strategy
-  passport.use(
-    new GoogleStrategy(
-      {
-        clientID: process.env.GOOGLE_CLIENT_ID,
-        clientSecret: process.env.GOOGLE_CLIENT_SECRET,
-        callbackURL: '/api/auth/google/callback',
-      },
-      async (accessToken, refreshToken, profile, done) => {
-        const newUser = {
-          providerId: profile.id,
-          name: profile.displayName,
-          email: profile.emails[0].value,
-          avatar: profile.photos[0].value,
-          authProvider: 'google',
-        };
+const COOKIE = 'oauth_state';
+const cookieOptions = { httpOnly: true, sameSite: 'lax', secure: production, path: '/api/auth' };
 
-        try {
-          let user = await User.findOne({ email: profile.emails[0].value });
-          if (user) {
-            // If user exists but logs in with a new provider, update their provider info
-            if (!user.providerId || user.authProvider !== 'google') {
-                user.authProvider = 'google';
-                user.providerId = profile.id;
-                user.avatar = profile.photos[0].value;
-                await user.save();
-            }
-            done(null, user);
-          } else {
-            user = await User.create(newUser);
-            done(null, user);
-          }
-        } catch (err) {
-          console.error(err);
-          done(err, null);
-        }
-      }
-    )
-  );
-
-  // GitHub OAuth Strategy
-  passport.use(
-    new GitHubStrategy(
-      {
-        clientID: process.env.GITHUB_CLIENT_ID,
-        clientSecret: process.env.GITHUB_CLIENT_SECRET,
-        callbackURL: '/api/auth/github/callback',
-        scope: ['user:email']
-      },
-      async (accessToken, refreshToken, profile, done) => {
-        const email = profile.emails && profile.emails[0] ? profile.emails[0].value : `${profile.username}@github.com`;
-        const newUser = {
-            providerId: profile.id,
-            name: profile.displayName || profile.username,
-            email,
-            avatar: profile.photos[0].value,
-            authProvider: 'github',
-        };
-
-        try {
-          let user = await User.findOne({ email });
-          if (user) {
-            if (!user.providerId || user.authProvider !== 'github') {
-                user.authProvider = 'github';
-                user.providerId = profile.id;
-                user.avatar = profile.photos[0].value;
-                await user.save();
-            }
-            done(null, user);
-          } else {
-            user = await User.create(newUser);
-            done(null, user);
-          }
-        } catch (err) {
-          console.error(err);
-          done(err, null);
-        }
-      }
-    )
-  );
-  
-  // Passport needs to serialize and deserialize users to support sessions
-  passport.serializeUser((user, done) => {
-    done(null, user.id);
-  });
-
-  passport.deserializeUser(async (id, done) => {
-    try {
-        const user = await User.findById(id);
-        done(null, user);
-    } catch (err) {
-        done(err, null);
-    }
-  });
+/** Ties the callback to the browser that began the login, without server sessions. */
+const store = {
+  store(req, meta, cb) {
+    const state = crypto.randomBytes(24).toString('hex');
+    req.res.cookie(COOKIE, state, { ...cookieOptions, maxAge: 10 * 60 * 1000 });
+    cb(null, state);
+  },
+  verify(req, state, cb) {
+    const match = new RegExp(`(?:^|;\\s*)${COOKIE}=([a-f0-9]+)`).exec(req.headers.cookie || '');
+    req.res.clearCookie(COOKIE, cookieOptions);
+    if (match && match[1] === state) cb(null, true);
+    else cb(null, false, { message: 'login_expired' });
+  },
 };
+
+/**
+ * Find or create the user for a provider login. An existing password account is
+ * never linked by email alone: we don't verify emails at sign-up, so whoever
+ * created it may not own the address.
+ */
+async function resolveUser(provider, { id, email, name, avatar }) {
+  const field = `${provider}Id`;
+  const known = await User.findOne({ [field]: id });
+  if (known) return { user: known };
+  if (!email) return { error: 'email_unverified' };
+
+  const existing = await User.findOne({ email });
+  if (!existing) return { user: await User.create({ [field]: id, email, name: name || undefined, avatar }) };
+  if (existing[field] || !(existing.googleId || existing.githubId)) return { error: 'account_exists' };
+  existing[field] = id;
+  return { user: await existing.save() };
+}
+
+const verify = (provider) => async (accessToken, refreshToken, profile, done) => {
+  try {
+    const verified = (profile.emails || []).filter((e) => e.verified === true || e.verified === 'true');
+    const { user, error } = await resolveUser(provider, {
+      id: String(profile.id),
+      email: (verified.find((e) => e.primary) || verified[0])?.value,
+      name: profile.displayName || profile.username,
+      avatar: profile.photos?.[0]?.value,
+    });
+    done(null, user || false, { message: error });
+  } catch (error) {
+    done(error);
+  }
+};
+
+const configured = { google: Boolean(google.id && google.secret), github: Boolean(github.id && github.secret) };
+
+function setup(passport) {
+  if (configured.google) {
+    passport.use(new GoogleStrategy({
+      clientID: google.id,
+      clientSecret: google.secret,
+      callbackURL: `${apiUrl}/api/auth/google/callback`,
+      scope: ['profile', 'email'],
+      store,
+    }, verify('google')));
+  }
+  if (configured.github) {
+    passport.use(new GitHubStrategy({
+      clientID: github.id,
+      clientSecret: github.secret,
+      callbackURL: `${apiUrl}/api/auth/github/callback`,
+      scope: ['user:email'],
+      allRawEmails: true, // includes whether each address is verified
+      store,
+    }, verify('github')));
+  }
+}
+
+module.exports = { setup, configured, resolveUser };

@@ -1,37 +1,38 @@
-const express = require('express');
-const dotenv = require('dotenv');
-const cors = require('cors');
-const passport = require('passport');
+const mongoose = require('mongoose');
+const config = require('./config/env');
 const connectDB = require('./config/db');
+const queue = require('./services/queue');
 
-dotenv.config();
+// `node server.js --worker` runs only the background worker.
+const workerOnly = process.argv.includes('--worker');
 
-// Passport config
-require('./config/passport')(passport);
+async function main() {
+  await connectDB();
+  const runWorker = workerOnly || config.worker.enabled;
+  if (runWorker) queue.start();
+  const server = workerOnly ? null : require('./app').listen(config.port, () => {
+    console.log(`API listening on port ${config.port}${runWorker ? ' (with worker)' : ''}`);
+  });
+  if (workerOnly) console.log('Worker started');
 
-connectDB();
+  let closing = false;
+  const shutdown = async () => {
+    if (closing) return;
+    closing = true;
+    setTimeout(() => process.exit(1), 15000).unref();
+    if (server) {
+      server.close();
+      server.closeIdleConnections();
+    }
+    if (runWorker) await queue.stop();
+    await mongoose.disconnect();
+    process.exit(0);
+  };
+  process.on('SIGTERM', shutdown);
+  process.on('SIGINT', shutdown);
+}
 
-const app = express();
-
-// Stripe webhook needs raw body
-app.post('/api/billing/webhook', express.raw({type: 'application/json'}));
-
-// Middleware
-app.use(cors());
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
-
-// Passport middleware
-app.use(passport.initialize());
-
-// API Routes
-app.get('/', (req, res) => res.json({ message: 'Welcome to Second Brain API v2' }));
-app.use('/api/auth', require('./routes/auth'));
-app.use('/api/content', require('./routes/content'));
-app.use('/api/search', require('./routes/search'));
-app.use('/api/user', require('./routes/user'));
-app.use('/api/billing', require('./routes/billing')); // New
-
-// Start Server
-const PORT = process.env.PORT || 5001;
-app.listen(PORT, () => console.log(`🚀 Server running on port ${PORT}`));
+main().catch((error) => {
+  console.error('Startup failed:', error.message);
+  process.exit(1);
+});
