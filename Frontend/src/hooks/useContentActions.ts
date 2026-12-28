@@ -47,7 +47,7 @@ export function useContentActions() {
   const handleDownload = async (item: ContentItem) => {
     try {
       const { blob, filename } = await contentApi.download(item._id);
-      triggerBrowserDownload(blob, filename || item.source || item.title);
+      triggerBrowserDownload(blob, item.source || filename || item.title);
       toast.success("Download started");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Download failed.");

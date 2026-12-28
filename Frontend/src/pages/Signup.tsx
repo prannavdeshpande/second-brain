@@ -36,6 +36,10 @@ const Signup: React.FC = () => {
       setError("Password must be at least 8 characters long.");
       return;
     }
+    if (new TextEncoder().encode(password).length > 72) {
+      setError("Password must be at most 72 bytes.");
+      return;
+    }
     if (password !== confirmPassword) {
       setError("Passwords do not match.");
       return;

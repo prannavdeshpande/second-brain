@@ -8,6 +8,7 @@ import type {
   PaginatedResponse,
   PlanId,
   SearchResponse,
+  ShareRecipient,
   UserProfile,
   UserStats,
 } from "@/types/api";
@@ -232,7 +233,7 @@ export const authApi = {
       skipAuthRedirect: true,
     }),
   me: () => apiRequest<ApiSuccess<UserProfile>>("/api/auth/me"),
-  changePassword: (payload: { currentPassword: string; newPassword: string }) =>
+  changePassword: (payload: { currentPassword?: string; newPassword: string }) =>
     apiRequest<{ success: true; token: string }>("/api/auth/password", {
       method: "PUT",
       body: JSON.stringify(payload),
@@ -293,6 +294,8 @@ export const contentApi = {
       method: "POST",
     }),
   download: (id: string) => apiDownloadBlob(`/api/content/${id}/download`),
+  listShares: (id: string) =>
+    apiRequest<ApiSuccess<ShareRecipient[]>>(`/api/content/${id}/share`),
   share: (id: string, email: string) =>
     apiRequest<ApiSuccess<ContentItem>>(`/api/content/${id}/share`, {
       method: "POST",

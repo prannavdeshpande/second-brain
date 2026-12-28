@@ -15,4 +15,22 @@ export default defineConfig(({ mode }) => ({
       "@": path.resolve(__dirname, "./src"),
     },
   },
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (!id.includes("node_modules")) return;
+          if (id.includes("framer-motion")) return "vendor-motion";
+          if (id.includes("@radix-ui") || id.includes("cmdk") || id.includes("sonner")) {
+            return "vendor-ui";
+          }
+          if (id.includes("@tanstack")) return "vendor-query";
+          if (id.includes("lucide-react")) return "vendor-icons";
+          if (id.includes("react-router") || id.includes("/react/") || id.includes("/react-dom/")) {
+            return "vendor-react";
+          }
+        },
+      },
+    },
+  },
 }));
