@@ -13,7 +13,7 @@ graph TD
   API -->|MongoDB queries| DB[(MongoDB)]
   API -->|multipart: file OR url| MLS["ML Service (FastAPI)"]
   MLS -->|persist embeddings| VDB[(Chroma Vector DB)]
-  MLS -->|store originals| S3[(AWS S3)]
+  MLS -->|store originals| S3[(AWS S3 or local disk)]
   API -->|checkout/webhooks| Stripe[Stripe]
 ```
 
@@ -25,8 +25,8 @@ graph TD
 
 - **Express server & routing**: request handling, CORS, JSON parsing, route mounting.
 - **Auth**: email/password JWT auth + Google/GitHub OAuth (Passport).
-- **Content**: CRUD, sharing, and upload forwarding to ML service.
-- **Search**: query → ML service → (optional) enrich sources with MongoDB metadata.
+- **Content**: CRUD, folders, sharing, downloads, and background indexing (`services/queue.js`).
+- **Search**: query → ML service, limited to the user's own content → sources with MongoDB metadata.
 - **User**: profile, recent activity feed, usage stats.
 - **Billing**: Stripe checkout sessions, customer portal, webhook processing.
 
@@ -43,85 +43,75 @@ graph TD
 
 ---
 
-## Request flow (typical)
-
-### Upload + index content
+## How processing works
 
 ```mermaid
 sequenceDiagram
   autonumber
   participant FE as Frontend
   participant API as Express API
-  participant ML as FastAPI ML Service
-  participant S3 as S3
-  participant VDB as Chroma
   participant DB as MongoDB
+  participant W as Worker
+  participant ML as ML service
 
-  FE->>API: POST /api/content (JWT, file OR url, title, tags...)
-  API->>ML: POST /upload/ (file/url)
-  ML->>S3: Store original (if file)
-  ML->>VDB: Chunk + embed + persist
-  ML-->>API: { type, s3_path, ... }
-  API->>DB: Create Content doc + Activity log
-  API-->>FE: 201 Created (content + mlServiceResponse)
+  FE->>API: POST /api/content (file or URL)
+  API->>DB: Save file (GridFS), content (queued), job
+  API-->>FE: 201 Created
+  W->>DB: Claim job with a lease
+  W->>ML: POST /ingest
+  ML->>ML: Extract, store original, embed
+  ML-->>W: type, chunks
+  W->>DB: ready
 ```
 
-### Search
+- **Queue:** jobs live in MongoDB, so there is no Redis to run. A worker renews a lease while it
+  works; if it dies, another picks the job up when the lease ends.
+- **Status:** `content.status` is the single source of truth (see `models/Content.js`). A job only
+  means "look at this item".
+- **Cancel and delete:** these change the status. The worker notices, drops the request, and removes
+  whatever was indexed. Each attempt has a higher `generation`, and the ML service rejects older
+  ones, so a late attempt can't bring deleted data back.
+- **Retries:** temporary errors are retried with growing delays (3 attempts by default). Unreadable
+  content fails at once. Deletions are retried until they succeed.
+- **Sweep:** once a minute, items left without a job by a crash are queued again and abandoned
+  uploads are removed.
 
-```mermaid
-flowchart TD
-  A["Frontend POST /api/search"] --> B["Backend (protect middleware)"]
-  B --> C["Send query to ML service /query/"]
-  C --> D["Receive answer + sources"]
-  D --> E["Optional: enrich sources from MongoDB"]
-  E --> F["Return answer + sources"]
-```
+The ML service must run as **one process**. The API and workers can run as several.
 
 ---
 
-## Getting started (quick glance)
+## Setup
 
-### 1) Install
+Needs Node.js 20.19+, Python 3.10+, MongoDB 5+ and, for text in images, Tesseract.
 
 ```bash
 cd Backend
+cp .env.example .env    # fill in the three required values
 npm install
+python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 ```
 
-### 2) Environment variables
-
-Create `Backend/.env`:
-
-```ini
-# Server
-PORT=5001
-CLIENT_URL=http://localhost:8080
-
-# Database
-MONGO_URI=mongodb://localhost:27017/second_brain_db
-
-# Auth
-JWT_SECRET=your_super_secret_jwt_key
-GOOGLE_CLIENT_ID=
-GOOGLE_CLIENT_SECRET=
-GITHUB_CLIENT_ID=
-GITHUB_CLIENT_SECRET=
-
-# ML service
-ML_API_URL=http://localhost:8000
-
-# Stripe
-STRIPE_SECRET_KEY=
-STRIPE_WEBHOOK_SECRET=
-STRIPE_PREMIUM_PLAN_ID=
-STRIPE_PRO_PLAN_ID=
-```
-
-### 3) Run
+Run each in its own terminal:
 
 ```bash
-npm run dev
-# server on http://localhost:5001 (by default)
+.venv/bin/python main.py    # ML service on :8000; downloads an 80 MB model on first use
+npm run dev                 # API and worker on :5001
 ```
 
-> Note: The Stripe webhook endpoint uses a raw body handler (mounted in `server.js`) so Stripe signatures can be verified.
+To run workers separately, set `RUN_WORKER=false` for the API and start `npm run worker`.
+
+Database migrations and indexes are applied at startup.
+
+Audio and video also need `pip install openai-whisper` and ffmpeg.
+
+---
+
+## Tests
+
+```bash
+npm test                                          # API, using a temporary MongoDB
+.venv/bin/pip install -r requirements-dev.txt
+.venv/bin/python -m pytest tests/ml               # ML service
+```
+
+See [API.md](./API.md) for the endpoints.

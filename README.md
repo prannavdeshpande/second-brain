@@ -63,12 +63,14 @@ sequenceDiagram
   participant DB as 🍃 MongoDB
 
   FE->>API: POST /api/content (JWT · file OR url · title · tags)
-  API->>ML: POST /upload/ (file or url)
+  API->>DB: Save content (queued) + job
+  API-->>FE: 201 Created
+  Note over API,ML: Background worker
+  API->>ML: POST /ingest (file or url)
   ML->>S3: Store original file
   ML->>VDB: Chunk → embed → persist vectors
-  ML-->>API: { type, s3_path, chunk_ids }
-  API->>DB: Create Content doc + Activity log
-  API-->>FE: 201 Created (content + mlServiceResponse)
+  ML-->>API: { type, s3_path, chunks }
+  API->>DB: Mark content ready
 ```
 
 ---
@@ -85,11 +87,11 @@ sequenceDiagram
   participant DB as 🍃 MongoDB
 
   FE->>API: POST /api/search (query · JWT)
-  API->>ML: POST /query/ (query text)
+  API->>ML: POST /query (query text · user id)
   ML->>VDB: Embed query → similarity search
   VDB-->>ML: Top-k matching chunks
   ML-->>API: { answer, sources[] }
-  API->>DB: Enrich sources with metadata (optional)
+  API->>DB: Add titles to sources
   API-->>FE: { answer, enriched sources[] }
 ```
 
@@ -125,7 +127,7 @@ flowchart TD
 
 ```mermaid
 flowchart LR
-  A([👤 User]) -->|Clicks upgrade| B[POST /api/billing/checkout]
+  A([👤 User]) -->|Clicks upgrade| B[POST /api/billing/create-checkout-session]
   B --> C[Create Stripe Checkout Session]
   C --> D[🔗 Redirect to Stripe]
   D -->|Payment success| E[Stripe Webhook\nPOST /api/billing/webhook]
@@ -169,11 +171,11 @@ flowchart LR
 
 ### Prerequisites
 
-- Node.js 18+
+- Node.js 20.19+
 - Python 3.10+ (for the ML service)
 - MongoDB (local or Atlas)
-- AWS S3 bucket
-- Stripe account
+- AWS S3 bucket (optional; local disk is used without one)
+- Stripe account (optional)
 
 ### 1. Clone the repo
 
@@ -191,45 +193,10 @@ npm run dev
 # → http://localhost:8080
 ```
 
-### 3. Start the Backend
+### 3. Start the Backend and ML service
 
-```bash
-cd Backend
-npm install
-npm run dev
-# → http://localhost:5001
-```
-
-### 4. Environment variables (Backend)
-
-Create a `Backend/.env` file:
-
-```ini
-# Server
-PORT=5001
-CLIENT_URL=http://localhost:8080
-
-# Database
-MONGO_URI=mongodb://localhost:27017/second_brain_db
-
-# Auth
-JWT_SECRET=your_super_secret_jwt_key
-GOOGLE_CLIENT_ID=
-GOOGLE_CLIENT_SECRET=
-GITHUB_CLIENT_ID=
-GITHUB_CLIENT_SECRET=
-
-# ML Service
-ML_API_URL=http://localhost:8000
-
-# Stripe
-STRIPE_SECRET_KEY=
-STRIPE_WEBHOOK_SECRET=
-STRIPE_PREMIUM_PLAN_ID=
-STRIPE_PRO_PLAN_ID=
-```
-
-> ⚠️ The Stripe webhook endpoint requires a raw body handler for signature verification — this is already configured in `server.js`.
+See [Backend/README.md](./Backend/README.md#setup). In short: copy `Backend/.env.example` to
+`Backend/.env`, fill in the three required values, then run the ML service and the API.
 
 ---
 
@@ -239,7 +206,7 @@ STRIPE_PRO_PLAN_ID=
 |---|---|
 | Frontend | React 18, Vite, React Router, Radix UI, Tailwind CSS |
 | Backend | Node.js, Express, Passport.js (Google + GitHub OAuth), JWT |
-| ML Service | Python, FastAPI, LangChain / embeddings, Chroma vector DB |
+| ML Service | Python, FastAPI, Gemini, MiniLM embeddings, Chroma vector DB |
 | Database | MongoDB (metadata + activity), Chroma (vector embeddings) |
 | Storage | AWS S3 (original files) |
 | Billing | Stripe (subscriptions, portal, webhooks) |

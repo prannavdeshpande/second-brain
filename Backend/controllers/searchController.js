@@ -1,47 +1,33 @@
-const { queryModel } = require('../services/mlService');
+const ml = require('../services/mlService');
 const Content = require('../models/Content');
+const { HttpError, str } = require('../utils/http');
 
-/**
- * @desc    Perform a search query using the ML service
- * @route   POST /api/search
- * @access  Private
- */
 exports.performSearch = async (req, res) => {
+  const query = str(req.body.query, 'Query', { required: true, max: 2000 });
+  // Items being cancelled or deleted may still have vectors for a moment.
+  const unusable = await Content.find({ user: req.user._id, status: { $ne: 'ready' }, generation: { $gt: 0 } }).distinct('_id');
+
+  let result;
   try {
-    const { query } = req.body;
-
-    if (!query) {
-      return res.status(400).json({ success: false, message: 'Query is required' });
-    }
-
-    // 1. Get the AI-generated answer and sources from the ML service
-    const mlResponse = await queryModel(query);
-
-    // 2. (Optional but recommended) Enhance the sources with data from our DB
-    const sourceIdentifiers = mlResponse.sources.map(s => s.source || s.filename);
-    const ourContent = await Content.find({
-        user: req.user.id,
-        source: { $in: sourceIdentifiers }
-    });
-
-    const enrichedSources = mlResponse.sources.map(source => {
-        const matchingContent = ourContent.find(c => c.source === (source.source || source.filename));
-        return {
-            ...source, // Original source info from ML service
-            dbId: matchingContent ? matchingContent._id : null,
-            title: matchingContent ? matchingContent.title : source.filename,
-        };
-    });
-
-    res.status(200).json({
-      success: true,
-      data: {
-        answer: mlResponse.answer,
-        sources: enrichedSources,
-      }
-    });
+    result = await ml.query({ userId: req.user._id, query, excludeContentIds: unusable });
   } catch (error) {
-    console.error('Search error:', error);
-    res.status(500).json({ success: false, message: error.message });
+    throw new HttpError(503, error.message);
   }
+
+  const contents = await Content.find({
+    user: req.user._id, _id: { $in: result.sources.map((s) => s.content_id) },
+  }, 'title contentType');
+  const byId = new Map(contents.map((c) => [c.id, c]));
+  res.json({
+    success: true,
+    data: {
+      answer: result.answer,
+      sources: result.sources.map(({ content_id: contentId, ...source }) => ({
+        ...source,
+        contentId,
+        title: byId.get(contentId)?.title ?? source.source,
+        contentType: byId.get(contentId)?.contentType,
+      })),
+    },
+  });
 };

@@ -1,25 +1,31 @@
 const express = require('express');
-const { 
-  uploadContent, 
-  getAllContent, 
-  updateContent, 
-  deleteContent, 
-  shareContent,
-  getSharedContent 
-} = require('../controllers/contentController');
+const content = require('../controllers/contentController');
 const { protect } = require('../middleware/authMiddleware');
+const { uploadLimiter, shareLimiter } = require('../middleware/rateLimit');
 const upload = require('../middleware/uploadMiddleware');
+const { asyncHandler } = require('../utils/http');
+
 const router = express.Router();
+router.use(protect);
 
 router.route('/')
-  .get(protect, getAllContent)
-  .post(protect, upload.single('file'), uploadContent);
+  .get(asyncHandler(content.getAllContent))
+  .post(uploadLimiter, asyncHandler(content.requireRoom), upload.single('file'), asyncHandler(content.uploadContent));
+
+// Before /:id, which would otherwise match these.
+router.get('/shared', asyncHandler(content.getSharedContent));
+router.get('/public', asyncHandler(content.getPublicContent));
 
 router.route('/:id')
-  .put(protect, updateContent)
-  .delete(protect, deleteContent);
+  .get(asyncHandler(content.getContent))
+  .put(asyncHandler(content.updateContent))
+  .delete(asyncHandler(content.deleteContent));
 
-router.post('/:id/share', protect, shareContent);
-router.get('/shared', protect, getSharedContent);
+router.get('/:id/download', asyncHandler(content.downloadContent));
+router.post('/:id/cancel', asyncHandler(content.cancelContent));
+router.post('/:id/retry', uploadLimiter, asyncHandler(content.retryContent));
+router.get('/:id/share', asyncHandler(content.listShares));
+router.post('/:id/share', shareLimiter, asyncHandler(content.shareContent));
+router.delete('/:id/share/:userId', asyncHandler(content.unshareContent));
 
 module.exports = router;

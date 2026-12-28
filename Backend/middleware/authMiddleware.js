@@ -1,27 +1,24 @@
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
+const { jwtSecret } = require('../config/env');
+const { HttpError, asyncHandler } = require('../utils/http');
 
-// Protect routes
-exports.protect = async (req, res, next) => {
-  let token;
+exports.signToken = (user) => jwt.sign(
+  { id: user.id, v: user.tokenVersion || 0 }, jwtSecret, { algorithm: 'HS256', expiresIn: '30d' }
+);
 
-  if (
-    req.headers.authorization &&
-    req.headers.authorization.startsWith('Bearer')
-  ) {
-    token = req.headers.authorization.split(' ')[1];
-  }
-
-  if (!token) {
-    return res.status(401).json({ success: false, message: 'Not authorized to access this route' });
-  }
-
+exports.protect = asyncHandler(async (req, res, next) => {
+  const denied = new HttpError(401, 'Not authorized to access this route');
+  const [scheme, token] = (req.headers.authorization || '').split(' ');
+  if (scheme !== 'Bearer' || !token) throw denied;
+  let claims;
   try {
-    // Verify token
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
-    req.user = await User.findById(decoded.id);
-    next();
-  } catch (err) {
-    return res.status(401).json({ success: false, message: 'Not authorized to access this route' });
+    claims = jwt.verify(token, jwtSecret, { algorithms: ['HS256'] });
+  } catch {
+    throw denied;
   }
-};
+  const user = await User.findById(claims.id);
+  if (!user || (claims.v || 0) !== (user.tokenVersion || 0)) throw denied;
+  req.user = user;
+  next();
+});

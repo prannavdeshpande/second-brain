@@ -1,30 +1,38 @@
 const express = require('express');
 const passport = require('passport');
-const { register, login, getMe } = require('../controllers/authController');
-const { protect } = require('../middleware/authMiddleware');
-const jwt = require('jsonwebtoken');
+const { register, login, changePassword, logoutAll } = require('../controllers/authController');
+const { getProfile } = require('../controllers/userController');
+const { protect, signToken } = require('../middleware/authMiddleware');
+const { authLimiter } = require('../middleware/rateLimit');
+const { configured } = require('../config/passport');
+const { clientUrl } = require('../config/env');
+const { HttpError, asyncHandler } = require('../utils/http');
+
 const router = express.Router();
 
-// Local Auth
-router.post('/register', register);
-router.post('/login', login);
-router.get('/me', protect, getMe);
+router.post('/register', authLimiter, asyncHandler(register));
+router.post('/login', authLimiter, asyncHandler(login));
+router.get('/me', protect, asyncHandler(getProfile));
+router.put('/password', authLimiter, protect, asyncHandler(changePassword));
+router.post('/logout-all', protect, asyncHandler(logoutAll));
 
-// --- Google OAuth ---
-router.get('/google', passport.authenticate('google', { scope: ['profile', 'email'] }));
-
-router.get('/google/callback', passport.authenticate('google', { failureRedirect: '/login', session: false }), (req, res) => {
-    const token = jwt.sign({ id: req.user.id }, process.env.JWT_SECRET, { expiresIn: '30d' });
-    // Redirect to frontend with token
-    res.redirect(`${process.env.CLIENT_URL}/auth/callback?token=${token}`);
-});
-
-// --- GitHub OAuth ---
-router.get('/github', passport.authenticate('github', { scope: ['user:email'] }));
-
-router.get('/github/callback', passport.authenticate('github', { failureRedirect: '/login', session: false }), (req, res) => {
-    const token = jwt.sign({ id: req.user.id }, process.env.JWT_SECRET, { expiresIn: '30d' });
-    res.redirect(`${process.env.CLIENT_URL}/auth/callback?token=${token}`);
-});
+for (const provider of ['google', 'github']) {
+  const requireConfigured = (req, res, next) => next(
+    configured[provider] ? undefined : new HttpError(503, `${provider} login is not configured`)
+  );
+  router.get(`/${provider}`, requireConfigured, passport.authenticate(provider, { session: false }));
+  router.get(`/${provider}/callback`, requireConfigured, (req, res, next) => {
+    passport.authenticate(provider, { session: false }, (error, user, info) => {
+      if (error) console.error(`${provider} login failed:`, error);
+      if (user) {
+        // In the fragment, so the token stays out of server logs and Referer headers.
+        return res.redirect(`${clientUrl}/auth/callback#token=${signToken(user)}`);
+      }
+      const known = ['email_unverified', 'account_exists', 'login_expired'];
+      const reason = known.includes(info?.message) ? info.message : 'login_failed';
+      return res.redirect(`${clientUrl}/login?error=${reason}`);
+    })(req, res, next);
+  });
+}
 
 module.exports = router;

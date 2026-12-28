@@ -2,46 +2,28 @@ const mongoose = require('mongoose');
 const bcrypt = require('bcryptjs');
 
 const UserSchema = new mongoose.Schema({
-  name: {
-    type: String,
-    default: 'New User',
+  name: { type: String, default: 'New User', trim: true },
+  email: { type: String, required: true, unique: true, lowercase: true, trim: true },
+  password: { type: String, select: false },
+  avatar: { type: String },
+  googleId: { type: String, unique: true, sparse: true },
+  githubId: { type: String, unique: true, sparse: true },
+  // Included in tokens; raising it signs the user out everywhere.
+  tokenVersion: { type: Number, default: 0 },
+}, {
+  timestamps: true,
+  toJSON: {
+    transform: (doc, { password, tokenVersion, googleId, githubId, __v, ...user }) => ({
+      ...user,
+      providers: [googleId && 'google', githubId && 'github'].filter(Boolean),
+    }),
   },
-  email: {
-    type: String,
-    required: true,
-    unique: true,
-  },
-  password: {
-    type: String,
-    select: false, // Don't return password by default
-  },
-  avatar: {
-    type: String,
-  },
-  authProvider: {
-    type: String,
-    enum: ['email', 'google', 'github'],
-    default: 'email',
-  },
-  providerId: {
-    type: String,
-  },
-  subscription: {
-    type: mongoose.Schema.ObjectId,
-    ref: 'Subscription',
-  },
-}, { timestamps: true });
-
-UserSchema.pre('save', async function (next) {
-  if (!this.isModified('password') || this.authProvider !== 'email') {
-    return next();
-  }
-  const salt = await bcrypt.genSalt(10);
-  this.password = await bcrypt.hash(this.password, salt);
 });
 
-UserSchema.methods.matchPassword = async function (enteredPassword) {
-  return await bcrypt.compare(enteredPassword, this.password);
-};
+UserSchema.pre('save', async function () {
+  if (this.password && this.isModified('password')) {
+    this.password = await bcrypt.hash(this.password, 10);
+  }
+});
 
 module.exports = mongoose.model('User', UserSchema);

@@ -1,8 +1,11 @@
 const express = require('express');
 const { performSearch } = require('../controllers/searchController');
 const { protect } = require('../middleware/authMiddleware');
+const { searchLimiter } = require('../middleware/rateLimit');
+const { asyncHandler } = require('../utils/http');
+
 const router = express.Router();
 
-router.post('/', protect, performSearch);
+router.post('/', protect, searchLimiter, asyncHandler(performSearch));
 
 module.exports = router;

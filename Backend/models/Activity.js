@@ -8,6 +8,10 @@ const ActivitySchema = new mongoose.Schema({
     required: true,
   },
   content: { type: mongoose.Schema.ObjectId, ref: 'Content' },
+  // Copied so the feed still reads well after the content is deleted.
+  title: { type: String },
 }, { timestamps: true });
+
+ActivitySchema.index({ user: 1, createdAt: -1 });
 
 module.exports = mongoose.model('Activity', ActivitySchema);

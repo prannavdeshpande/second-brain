@@ -1,14 +1,11 @@
 const mongoose = require('mongoose');
+const { mongoUri } = require('./env');
+const migrate = require('../migrations');
 
-const connectDB = async () => {
-  try {
-    await mongoose.connect(process.env.MONGO_URI);
-    console.log('MongoDB Connected...');
-  } catch (err) {
-    console.error('MongoDB Connection Error:', err.message);
-    // Exit process with failure
-    process.exit(1);
-  }
+module.exports = async function connectDB() {
+  // Indexes are built by migrate(), so a failed build stops startup instead of
+  // being reported in the background.
+  mongoose.set('autoIndex', false);
+  await mongoose.connect(mongoUri);
+  await migrate();
 };
-
-module.exports = connectDB;
