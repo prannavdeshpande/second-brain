@@ -128,6 +128,10 @@ npm install
 python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 ```
 
+On WSL with the project under `/mnt/`, installing into `.venv` there is very slow. Create it on the Linux
+disk and link it instead: `python3 -m venv ~/.venvs/second-brain && ln -s ~/.venvs/second-brain .venv`,
+then run the `pip install` above.
+
 Run each in its own terminal, both from `Backend/`:
 
 ```bash
@@ -161,6 +165,7 @@ ML service to the internet. Rate limits are counted per API process.
 npm test                                          # API, using a temporary MongoDB
 .venv/bin/pip install -r requirements-dev.txt
 .venv/bin/python -m pytest tests/ml               # ML service
+npm run test:e2e                                  # Everything together, without AI answers
 ```
 
 See [API.md](./API.md) for the endpoints.

@@ -1,0 +1,3 @@
+# Store LF in Git whichever system checks the files out, so Windows and WSL agree on what changed.
+* text=auto
+*.sh text eol=lf

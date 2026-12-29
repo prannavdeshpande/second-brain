@@ -7,7 +7,7 @@ Frontend/node_modules/
 
 __pycache__/
 .pytest_cache/
-.venv/
+.venv
 venv/
 Backend/chroma_db/
 Backend/local_storage/
