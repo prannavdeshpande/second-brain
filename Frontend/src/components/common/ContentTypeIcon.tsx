@@ -12,7 +12,7 @@ import {
   Youtube,
 } from "lucide-react";
 import type { ContentType } from "@/types/api";
-import { isAudioExtension, isImageExtension } from "@/lib/format";
+import { DOCUMENT_EXTS, VIDEO_EXTS, isAudioExtension, isImageExtension } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 interface ContentTypeIconProps {
@@ -34,10 +34,10 @@ export const ContentTypeIcon: React.FC<ContentTypeIconProps> = ({
   if (contentType === "instagram") return <Instagram className={cn(base, "text-pink-400")} />;
   if (ext === "pdf") return <FileText className={cn(base, "text-red-400")} />;
   if (ext === "md") return <FileType className={cn(base, "text-tertiary")} />;
-  if (ext === "txt" || ext === "docx") return <FileText className={cn(base, "text-primary")} />;
+  if (DOCUMENT_EXTS.has(ext)) return <FileText className={cn(base, "text-primary")} />;
   if (isImageExtension(ext)) return <ImageIcon className={cn(base, "text-emerald-400")} />;
   if (isAudioExtension(ext)) return <Headphones className={cn(base, "text-amber-400")} />;
-  if (ext === "mp4") return <Film className={cn(base, "text-fuchsia-400")} />;
+  if (VIDEO_EXTS.has(ext)) return <Film className={cn(base, "text-fuchsia-400")} />;
   if (contentType === "url") return <Globe className={cn(base, "text-cyan-400")} />;
   return <Link2 className={cn(base, "text-muted-foreground")} />;
 };

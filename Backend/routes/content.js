@@ -1,7 +1,7 @@
 const express = require('express');
 const content = require('../controllers/contentController');
 const { protect } = require('../middleware/authMiddleware');
-const { uploadLimiter, shareLimiter } = require('../middleware/rateLimit');
+const { uploadLimiter, shareLimiter, searchLimiter, previewLimiter } = require('../middleware/rateLimit');
 const upload = require('../middleware/uploadMiddleware');
 const { asyncHandler } = require('../utils/http');
 
@@ -15,6 +15,7 @@ router.route('/')
 // Before /:id, which would otherwise match these.
 router.get('/shared', asyncHandler(content.getSharedContent));
 router.get('/public', asyncHandler(content.getPublicContent));
+router.post('/preview', previewLimiter, asyncHandler(content.previewLink));
 
 router.route('/:id')
   .get(asyncHandler(content.getContent))
@@ -22,6 +23,7 @@ router.route('/:id')
   .delete(asyncHandler(content.deleteContent));
 
 router.get('/:id/download', asyncHandler(content.downloadContent));
+router.post('/:id/summary', searchLimiter, asyncHandler(content.summarizeContent));
 router.post('/:id/cancel', asyncHandler(content.cancelContent));
 router.post('/:id/retry', uploadLimiter, asyncHandler(content.retryContent));
 router.get('/:id/share', asyncHandler(content.listShares));

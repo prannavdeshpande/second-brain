@@ -16,12 +16,15 @@ import {
   Sparkles,
   Trash2,
 } from "lucide-react";
+import { AiText } from "@/components/AiText";
+import { LanguageSelect } from "@/components/LanguageSelect";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ContentDetailDrawer } from "@/components/ContentDetailDrawer";
 import EditContentDialog from "@/components/EditContentDialog";
 import { ShareContentDialog } from "@/components/ShareContentDialog";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
+import { useAuth } from "@/contexts/AuthContext";
 import { useWorkspace } from "@/components/layout/AppLayout";
 import { useContentActions } from "@/hooks/useContentActions";
 import { contentApi, searchApi, userApi } from "@/lib/api";
@@ -59,41 +62,28 @@ function renderAnswerWithCitations(
   onSelectCitation: (idx: number) => void,
 ) {
   const validIndices = new Set(sources.map((s) => s.index));
-  const paragraphs = text.split(/\n{2,}/);
-
-  return paragraphs.map((paragraph, pIdx) => {
-    const parts = paragraph.split(/(\[\d+\])/g);
-    return (
-      <p key={pIdx} className="max-w-prose text-[15px] leading-6 text-foreground">
-        {parts.map((part, i) => {
-          const match = /^\[(\d+)\]$/.exec(part);
-          if (match) {
-            const num = Number(match[1]);
-            if (validIndices.has(num)) {
-              const active = activeSourceIndex === num;
-              return (
-                <button
-                  key={i}
-                  type="button"
-                  onClick={() => onSelectCitation(num)}
-                  title={`Highlight citation [${num}]`}
-                  className={cn(
-                    "mx-0.5 inline-flex items-center rounded-sm px-1.5 py-0.5 text-[11px] font-medium transition-colors",
-                    active
-                      ? "bg-primary-container text-primary-on-container"
-                      : "bg-surface-high text-primary hover:opacity-80",
-                  )}
-                >
-                  [{num}]
-                </button>
-              );
-            }
-          }
-          return <React.Fragment key={i}>{part}</React.Fragment>;
-        })}
-      </p>
-    );
-  });
+  return (
+    <AiText
+      className="max-w-prose text-[15px] leading-6"
+      citation={(num) => validIndices.has(num) ? (
+        <button
+          type="button"
+          onClick={() => onSelectCitation(num)}
+          title={`Highlight citation [${num}]`}
+          className={cn(
+            "mx-0.5 inline-flex items-center rounded-sm px-1.5 py-0.5 text-[11px] font-medium transition-colors",
+            activeSourceIndex === num
+              ? "bg-primary-container text-primary-on-container"
+              : "bg-surface-high text-primary hover:opacity-80",
+          )}
+        >
+          [{num}]
+        </button>
+      ) : null}
+    >
+      {text}
+    </AiText>
+  );
 }
 
 const AskBrain: React.FC = () => {
@@ -102,6 +92,10 @@ const AskBrain: React.FC = () => {
   const { folders, openAddContent } = useWorkspace();
   const actions = useContentActions();
 
+  const { user } = useAuth();
+  // For this visit only; the lasting choice is in Settings.
+  const [chosen, setChosen] = useState<string | null>(null);
+  const language = chosen ?? user?.language ?? "";
   const [queryInput, setQueryInput] = useState("");
   const [history, setHistory] = useState<ConversationTurn[]>(loadSessionHistory);
   const [activeTurnId, setActiveTurnId] = useState<string | null>(() => {
@@ -167,7 +161,7 @@ const AskBrain: React.FC = () => {
     setHighlightedCite(null);
     const started = performance.now();
     try {
-      const res = await searchApi.ask(q);
+      const res = await searchApi.ask(q, language);
       const durationMs = Math.max(100, Math.round(performance.now() - started));
       const turn: ConversationTurn = {
         id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
@@ -463,6 +457,14 @@ const AskBrain: React.FC = () => {
             />
             <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
               <div className="flex flex-wrap items-center gap-2">
+                <label htmlFor="ask-language" className="sr-only">Answer language</label>
+                <LanguageSelect
+                  id="ask-language"
+                  className="w-48"
+                  value={language}
+                  automatic="Same as my question"
+                  onChange={setChosen}
+                />
                 <span className="inline-flex items-center gap-1 rounded bg-surface-high px-2.5 py-1 text-xs font-medium text-muted-foreground">
                   <FolderIcon className="h-3.5 w-3.5 text-primary" />
                   All Sources

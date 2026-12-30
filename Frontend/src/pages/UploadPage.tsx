@@ -7,15 +7,13 @@ import {
   FileCode2,
   FileUp,
   Folder as FolderIcon,
-  Globe,
-  Instagram,
   Link2,
   Loader2,
-  MessageSquare,
   Upload,
   X,
-  Youtube,
 } from "lucide-react";
+import { PastedLink } from "@/components/LinkPreview";
+import { useLinkAutofill } from "@/hooks/useLinkPreview";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -31,7 +29,6 @@ import { contentApi } from "@/lib/api";
 import {
   ACCEPT_ATTRIBUTE,
   MAX_FILE_SIZE_BYTES,
-  detectUrlPlatform,
   formatBytes,
   formatRelativeTime,
   parseTagList,
@@ -63,6 +60,7 @@ const UploadPage: React.FC = () => {
   const [uploadProgress, setUploadProgress] = useState(0);
 
   const [url, setUrl] = useState("");
+  const linkDetails = useLinkAutofill(mode === "url" ? url : "", setTitle, setDescription);
   const [noteBody, setNoteBody] = useState("");
 
   const [submitting, setSubmitting] = useState(false);
@@ -79,7 +77,6 @@ const UploadPage: React.FC = () => {
   });
 
   const parsedTags = parseTagList(tagsRaw);
-  const detectedPlatform = url ? detectUrlPlatform(url) : "url";
 
   const pickFile = (candidate: File | null) => {
     setError(null);
@@ -274,7 +271,7 @@ const UploadPage: React.FC = () => {
                       Drag and drop a file, or <span className="text-primary underline-offset-2 hover:underline">browse your device</span>
                     </p>
                     <p className="mt-1.5 max-w-md text-xs text-muted-foreground">
-                      PDF, DOCX, TXT, MD, images, audio, or MP4 · max {formatBytes(MAX_FILE_SIZE_BYTES)}
+                      PDF, Word, PowerPoint, Excel, ebooks, emails, text, images, audio or video · max {formatBytes(MAX_FILE_SIZE_BYTES)}
                     </p>
                   </div>
                 ) : (
@@ -312,21 +309,7 @@ const UploadPage: React.FC = () => {
                     required={mode === "url"}
                   />
                 </div>
-                <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                  <span>Supported:</span>
-                  <span className={cn("inline-flex items-center gap-1 rounded border px-2 py-0.5", detectedPlatform === "youtube" ? "border-primary text-primary bg-surface-high" : "border-border")}>
-                    <Youtube className="h-3.5 w-3.5" /> YouTube
-                  </span>
-                  <span className={cn("inline-flex items-center gap-1 rounded border px-2 py-0.5", detectedPlatform === "twitter" ? "border-primary text-primary bg-surface-high" : "border-border")}>
-                    <MessageSquare className="h-3.5 w-3.5" /> X / Twitter
-                  </span>
-                  <span className={cn("inline-flex items-center gap-1 rounded border px-2 py-0.5", detectedPlatform === "instagram" ? "border-primary text-primary bg-surface-high" : "border-border")}>
-                    <Instagram className="h-3.5 w-3.5" /> Instagram
-                  </span>
-                  <span className={cn("inline-flex items-center gap-1 rounded border px-2 py-0.5", detectedPlatform === "url" && url ? "border-primary text-primary bg-surface-high" : "border-border")}>
-                    <Globe className="h-3.5 w-3.5" /> Web Page
-                  </span>
-                </div>
+                <PastedLink details={linkDetails} />
               </TabsContent>
 
               <TabsContent value="note" className="mt-0 space-y-2">

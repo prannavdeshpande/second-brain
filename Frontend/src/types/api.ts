@@ -37,6 +37,7 @@ export interface UserProfile {
   email: string;
   avatar?: string;
   providers?: Array<"google" | "github">;
+  language?: string;
   hasPassword: boolean;
   plan: PlanId;
   contentLimit: number | null;
@@ -71,6 +72,8 @@ export interface ContentItem {
   // Owner-only fields
   status?: ContentStatus;
   error?: string;
+  aiSummary?: string;
+  isPartial?: boolean;
   isFavorite?: boolean;
   folder?: string | null;
   sharedWith?: string[];
@@ -153,4 +156,11 @@ export interface ContentQueryParams {
   favorite?: boolean;
   page?: number;
   limit?: number;
+}
+
+export interface LinkDetails {
+  type: ContentType;
+  title: string;
+  description: string;
+  image: string;
 }

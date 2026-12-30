@@ -19,6 +19,7 @@ import {
   Trash2,
   User,
 } from "lucide-react";
+import { LanguageSelect } from "@/components/LanguageSelect";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -76,6 +77,8 @@ const Settings: React.FC = () => {
   const [displayName, setDisplayName] = useState(user?.name || "");
   const [savingProfile, setSavingProfile] = useState(false);
 
+  const [savingLanguage, setSavingLanguage] = useState(false);
+
   // Password form
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
@@ -131,6 +134,19 @@ const Settings: React.FC = () => {
   const activities = activityQuery.data ?? [];
   const hasPassword = Boolean(user?.hasPassword);
 
+  const handleLanguage = async (language: string) => {
+    setSavingLanguage(true);
+    try {
+      await userApi.updateProfile({ language: language || null });
+      await refreshProfile();
+      toast.success("Language saved");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not save the language.");
+    } finally {
+      setSavingLanguage(false);
+    }
+  };
+
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
     const trimmed = displayName.trim();
@@ -140,7 +156,7 @@ const Settings: React.FC = () => {
     }
     setSavingProfile(true);
     try {
-      await userApi.updateProfile(trimmed);
+      await userApi.updateProfile({ name: trimmed });
       await refreshProfile();
       toast.success("Profile updated");
     } catch (err) {
@@ -417,6 +433,24 @@ const Settings: React.FC = () => {
                       Save profile
                     </Button>
                   </form>
+                </CardContent>
+              </Card>
+
+              <Card className="border-border/80 bg-card/85">
+                <CardHeader>
+                  <CardTitle className="text-base">Answer language</CardTitle>
+                  <CardDescription>For AI answers and new summaries. You can always ask in any language.</CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-2">
+                  <Label htmlFor="answer-language">Answer in</Label>
+                  <LanguageSelect
+                    id="answer-language"
+                    className="block w-full max-w-sm"
+                    value={user?.language ?? ""}
+                    automatic="The language I ask in"
+                    disabled={savingLanguage}
+                    onChange={(language) => void handleLanguage(language)}
+                  />
                 </CardContent>
               </Card>
 

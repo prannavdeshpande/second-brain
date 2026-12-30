@@ -35,11 +35,12 @@ const path = (content) => `/content/${content.user}/${content._id}`;
 
 exports.MlError = MlError;
 
-exports.ingest = (content, { file, signal }) => {
+exports.ingest = (content, { file, signal, language }) => {
   const form = new FormData();
   form.append('user_id', String(content.user));
   form.append('content_id', String(content._id));
   form.append('generation', String(content.generation));
+  if (language) form.append('language', language);
   if (file) form.append('file', file, { filename: content.source, knownLength: content.size });
   else form.append('url', content.source);
   return call({
@@ -60,9 +61,15 @@ exports.openOriginal = (content) => call({
   method: 'get', url: `${path(content)}/file`, responseType: 'stream', timeout: 60000,
 });
 
-exports.query = ({ userId, query, excludeContentIds }) => call({
+exports.summarize = (content, { language }) => call({
+  method: 'post', url: `${path(content)}/summary`, data: { language }, timeout: 90000,
+});
+
+exports.preview = (url) => call({ method: 'post', url: '/preview', data: { url }, timeout: 25000 });
+
+exports.query = ({ userId, query, excludeContentIds, language }) => call({
   method: 'post',
   url: '/query',
-  data: { user_id: String(userId), query, exclude_content_ids: excludeContentIds.map(String) },
+  data: { user_id: String(userId), query, exclude_content_ids: excludeContentIds.map(String), language },
   timeout: 90000,
 });

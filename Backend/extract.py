@@ -1,19 +1,31 @@
 """Turns an uploaded file into text documents."""
+import email
+import email.policy
+import posixpath
 import threading
 import zipfile
+from contextlib import contextmanager
 from dataclasses import dataclass, field
+from urllib.parse import unquote
 
 import docx2txt
 import pytesseract
+from bs4 import BeautifulSoup
+from openpyxl import load_workbook
 from PIL import Image
+from pptx import Presentation
+from pptx.enum.shapes import MSO_SHAPE_TYPE
 from pypdf import PdfReader
 
 from errors import ExtractionError
+from gemini import READ_DOCUMENT, READ_IMAGE, READ_MEDIA
 
-AUDIO_VIDEO = {"mp3", "mp4", "wav", "m4a", "flac", "ogg"}
-IMAGES = {"jpg", "jpeg", "png", "gif", "bmp", "tiff", "webp"}
-TEXT = {"txt", "md"}
-MAX_DOCX_BYTES = 100 * 1024 * 1024  # once decompressed
+AUDIO_VIDEO = {"mp3", "mp4", "wav", "m4a", "flac", "ogg", "aac", "mov", "webm"}
+IMAGES = {"jpg", "jpeg", "png", "gif", "bmp", "tiff", "webp", "heic", "heif"}
+TEXT = {"txt", "md", "csv"}
+HTML = {"html", "htm"}
+MAX_EXPANDED_BYTES = 300 * 1024 * 1024  # an archive, once decompressed
+MAX_CHARACTERS = 5_000_000
 
 _whisper_model = None
 _whisper_lock = threading.Lock()
@@ -25,24 +37,44 @@ class Document:
     metadata: dict = field(default_factory=dict)
 
 
-def extract_file(path: str, filename: str) -> list[Document]:
+def extract_file(path: str, filename: str, ai=None) -> list[Document]:
+    """`ai` (see gemini.Gemini) reads pictures and recordings; without it, local tools do if installed."""
     extension = filename.rsplit(".", 1)[-1].lower() if "." in filename else ""
     if extension == "pdf":
         documents = _pdf(path)
+        if ai and not _has_text(documents):  # a scan
+            documents = [Document(ai.read_file(path, extension, READ_DOCUMENT))]
     elif extension == "docx":
         documents = [Document(_docx(path))]
+    elif extension == "pptx":
+        documents = _pptx(path)
+    elif extension == "xlsx":
+        documents = _xlsx(path)
+    elif extension == "epub":
+        documents = _epub(path)
+    elif extension == "eml":
+        documents = [Document(_eml(path))]
+    elif extension in HTML:
+        with open(path, "rb") as f:
+            documents = [Document(html_text(f.read()))]
     elif extension in TEXT:
         with open(path, encoding="utf-8-sig", errors="replace") as f:
             documents = [Document(f.read())]
     elif extension in IMAGES:
-        documents = [Document(ocr_image(path))]
+        documents = [Document(ai.read_file(path, extension, READ_IMAGE) if ai else ocr_image(path))]
     elif extension in AUDIO_VIDEO:
-        documents = [Document(transcribe(path))]
+        documents = [Document(ai.read_file(path, extension, READ_MEDIA) if ai else transcribe(path))]
     else:
         raise ExtractionError(f"Unsupported file type: .{extension}")
-    if not any(d.text.strip() for d in documents):
+    if not _has_text(documents):
         raise ExtractionError("No text was found in this file")
+    if sum(len(d.text) for d in documents) > MAX_CHARACTERS:
+        raise ExtractionError("This file has too much text. Split it into smaller files")
     return documents
+
+
+def _has_text(documents) -> bool:
+    return any(d.text.strip() for d in documents)
 
 
 def _pdf(path: str) -> list[Document]:
@@ -54,19 +86,105 @@ def _pdf(path: str) -> list[Document]:
         raise ExtractionError("The PDF is damaged or password-protected") from e
 
 
+def _archive(path: str, kind: str) -> zipfile.ZipFile:
+    """Office files and ebooks are zip archives, and a tiny one can expand to fill memory."""
+    try:
+        archive = zipfile.ZipFile(path)
+    except Exception as e:
+        raise ExtractionError(f"The {kind} is damaged or password-protected") from e
+    if sum(entry.file_size for entry in archive.infolist()) > MAX_EXPANDED_BYTES:
+        archive.close()
+        raise ExtractionError(f"The {kind} is too large")
+    return archive
+
+
+@contextmanager
+def _reading(path: str, kind: str):
+    with _archive(path, kind) as archive:
+        try:
+            yield archive
+        except Exception as e:  # these libraries raise many types for malformed input
+            raise ExtractionError(f"The {kind} is damaged") from e
+
+
 def _docx(path: str) -> str:
-    try:
-        # A tiny file can expand to fill memory.
-        with zipfile.ZipFile(path) as archive:
-            expanded = sum(entry.file_size for entry in archive.infolist())
-    except Exception as e:
-        raise ExtractionError("The Word document is damaged") from e
-    if expanded > MAX_DOCX_BYTES:
-        raise ExtractionError("The Word document is too large")
-    try:
+    with _reading(path, "Word document"):
         return docx2txt.process(path)
+
+
+def _pptx(path: str) -> list[Document]:
+    def lines(shapes):
+        for shape in shapes:
+            if shape.shape_type == MSO_SHAPE_TYPE.GROUP:
+                yield from lines(shape.shapes)
+            elif shape.has_text_frame:
+                yield shape.text_frame.text
+            elif getattr(shape, "has_table", False) and shape.has_table:
+                yield from (" | ".join(cell.text for cell in row.cells) for row in shape.table.rows)
+
+    with _reading(path, "presentation"):
+        documents = []
+        for number, slide in enumerate(Presentation(path).slides, start=1):
+            parts = list(lines(slide.shapes))
+            if slide.has_notes_slide and slide.notes_slide.notes_text_frame:
+                parts.append(slide.notes_slide.notes_text_frame.text)
+            documents.append(Document("\n".join(p for p in parts if p.strip()), {"page": number}))
+        return documents
+
+
+def _xlsx(path: str) -> list[Document]:
+    # Opened here because openpyxl judges a path by its extension, and this one has none.
+    with _reading(path, "spreadsheet"), open(path, "rb") as file:
+        workbook = load_workbook(file, read_only=True, data_only=True)
+        try:
+            documents, size = [], 0
+            for sheet in workbook.worksheets:
+                rows = [sheet.title]
+                for row in sheet.iter_rows(values_only=True):
+                    cells = [str(value) for value in row if value is not None]
+                    if cells:
+                        rows.append(" | ".join(cells))
+                        size += len(rows[-1])
+                    if size > MAX_CHARACTERS:
+                        break
+                if len(rows) > 1:
+                    documents.append(Document("\n".join(rows)))
+            return documents
+        finally:
+            workbook.close()
+
+
+def _epub(path: str) -> list[Document]:
+    with _reading(path, "ebook") as archive:
+        container = BeautifulSoup(archive.read("META-INF/container.xml"), "xml")
+        package = container.find("rootfile")["full-path"]
+        book = BeautifulSoup(archive.read(package), "xml")
+        files = {item["id"]: unquote(item["href"]) for item in book.find_all("item")}
+        # The spine lists the chapters in reading order.
+        chapters = [files[ref["idref"]] for ref in book.find_all("itemref") if ref["idref"] in files]
+        return [Document(html_text(archive.read(posixpath.normpath(posixpath.join(posixpath.dirname(package), name)))))
+                for name in chapters]
+
+
+def _eml(path: str) -> str:
+    try:
+        with open(path, "rb") as f:
+            message = email.message_from_binary_file(f, policy=email.policy.default)
+        body = message.get_body(("plain", "html"))
+        text = body.get_content() if body else ""
+        if body and body.get_content_type() == "text/html":
+            text = html_text(text)
+        headers = [f"{name}: {message[name]}" for name in ("Subject", "From", "Date") if message[name]]
     except Exception as e:
-        raise ExtractionError("The Word document is damaged") from e
+        raise ExtractionError("The email is damaged") from e
+    return "\n".join([*headers, "", text]) if text.strip() or message["Subject"] else ""
+
+
+def html_text(html: bytes | str) -> str:
+    soup = BeautifulSoup(html, "lxml")
+    for tag in soup(["script", "style", "noscript"]):
+        tag.decompose()
+    return " ".join(soup.stripped_strings)
 
 
 def ocr_image(source) -> str:

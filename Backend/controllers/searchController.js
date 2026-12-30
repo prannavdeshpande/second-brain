@@ -1,15 +1,17 @@
 const ml = require('../services/mlService');
 const Content = require('../models/Content');
+const { readLanguage, languageName } = require('../utils/language');
 const { HttpError, str } = require('../utils/http');
 
 exports.performSearch = async (req, res) => {
   const query = str(req.body.query, 'Query', { required: true, max: 2000 });
+  const language = languageName(req.body.language === undefined ? req.user.language : readLanguage(req.body.language));
   // Items being cancelled or deleted may still have vectors for a moment.
   const unusable = await Content.find({ user: req.user._id, status: { $ne: 'ready' }, generation: { $gt: 0 } }).distinct('_id');
 
   let result;
   try {
-    result = await ml.query({ userId: req.user._id, query, excludeContentIds: unusable });
+    result = await ml.query({ userId: req.user._id, query, excludeContentIds: unusable, language });
   } catch (error) {
     throw new HttpError(503, error.message);
   }

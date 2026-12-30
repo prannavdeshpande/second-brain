@@ -1,14 +1,19 @@
 """Indexes one piece of content, safely against cancellation and retries."""
+import logging
 import threading
+import time
 from collections import OrderedDict
 from contextlib import contextmanager
 
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 
-from errors import ExtractionError, Superseded
+from errors import ExtractionError, Superseded, TemporaryError
 from extract import Document, extract_file
 from url_handler import extract_url
 
+log = logging.getLogger(__name__)
+
+MIN_TO_SUMMARIZE = 300  # characters; a summary of less would only repeat it
 splitter = RecursiveCharacterTextSplitter(chunk_size=1000, chunk_overlap=200)
 
 
@@ -39,17 +44,23 @@ class Coordinator:
             self._latest.move_to_end(content_id)
             while len(self._latest) > self.MAX_REMEMBERED:
                 self._latest.popitem(last=False)
-            entry = self._locks.setdefault(content_id, [threading.Lock(), 0])
-            entry[1] += 1
-
         def check():
             if self._latest.get(content_id, generation) != generation:
                 raise Superseded()
 
+        with self.hold(content_id):
+            check()
+            yield check
+
+    @contextmanager
+    def hold(self, content_id: str):
+        """Keep attempts on an item waiting, without making any of them stale."""
+        with self._mutex:
+            entry = self._locks.setdefault(content_id, [threading.Lock(), 0])
+            entry[1] += 1
         try:
             with entry[0]:
-                check()
-                yield check
+                yield
         finally:
             with self._mutex:
                 entry[1] -= 1
@@ -58,22 +69,63 @@ class Coordinator:
 
 
 class Ingestor:
-    def __init__(self, store, storage):
+    def __init__(self, store, storage, ai=None):
+        self.ai = ai
         self.store = store
         self.storage = storage
         self.coordinator = Coordinator()
 
-    def ingest(self, *, user_id, content_id, generation, url=None, path=None, filename=None) -> dict:
+    def ingest(self, *, user_id, content_id, generation, url=None, path=None, filename=None,
+               language=None) -> dict:
         with self.coordinator.attempt(content_id, generation) as check:
             if url:
-                content_type, documents = extract_url(url)
+                content_type, documents = extract_url(url, self.ai)
             else:
-                content_type, documents = "file", extract_file(path, filename)
+                content_type, documents = "file", extract_file(path, filename, self.ai)
             check()
             chunks = self._chunks(documents, url or filename)
             stored = None if url else self.storage.put(path, user_id, content_id, filename)
             self.store.replace(user_id, content_id, chunks, check)
-            return {"type": content_type, "s3_path": stored, "chunks": len(chunks)}
+            return {
+                "type": content_type, "s3_path": stored, "chunks": len(chunks),
+                "partial": any(d.metadata.get("partial") for d in documents),
+                "summary": self._summary([d.text for d in documents], language),
+            }
+
+    def summarize(self, *, user_id, content_id, language=None) -> str | None:
+        """A new summary of something indexed before. None if there is nothing to summarize."""
+        if not self.ai:
+            raise TemporaryError("AI summaries need GOOGLE_API_KEY to be configured")
+        text = "\n".join(self.store.texts(user_id, content_id))
+        return self.ai.summarize(text, language) if len(text) >= MIN_TO_SUMMARIZE else None
+
+    def _summary(self, texts, language) -> str | None:
+        text = "\n\n".join(texts)
+        if not self.ai or len(text) < MIN_TO_SUMMARIZE:
+            return None
+        try:
+            return self.ai.summarize(text, language) or None
+        except (ExtractionError, TemporaryError) as e:  # the item itself is saved and searchable
+            log.warning("No summary: %s", e)
+            return None
+
+    def catch_up(self, pause=60) -> None:
+        """Index everything again that was indexed with another model. Continues after a restart."""
+        waiting = self.store.left_behind()
+        if waiting:
+            log.info("Preparing %d items for the new search model", len(waiting))
+        while waiting:
+            try:
+                with self.coordinator.hold(waiting[-1]):
+                    self.store.bring_over(waiting[-1])
+                waiting.pop()
+                if not waiting:
+                    log.info("All items are ready for the new search model")
+            except TemporaryError as e:
+                log.warning("Waiting to prepare the other %d items: %s", len(waiting), e)
+                time.sleep(pause)
+            except Exception:
+                log.exception("Could not prepare item %s for the new search model", waiting.pop())
 
     def purge(self, *, user_id, content_id, generation) -> None:
         with self.coordinator.attempt(content_id, generation):
@@ -82,7 +134,7 @@ class Ingestor:
 
     @staticmethod
     def _chunks(documents, source) -> list[Document]:
-        chunks = [Document(text, {**doc.metadata, "source": source})
+        chunks = [Document(text, {**{k: v for k, v in doc.metadata.items() if k != "partial"}, "source": source})
                   for doc in documents for text in splitter.split_text(doc.text)]
         if not chunks:
             raise ExtractionError("No text could be extracted")

@@ -201,6 +201,8 @@ const KnowledgeGraph: React.FC = () => {
   });
 
   const items = useMemo(() => contentQuery.data?.data ?? [], [contentQuery.data?.data]);
+  // The canvas is only on the page once there is something to show.
+  const hasItems = items.length > 0;
   const totalItems = contentQuery.data?.total ?? 0;
 
   const folderMap = useMemo(
@@ -251,7 +253,7 @@ const KnowledgeGraph: React.FC = () => {
 
   // 60fps Canvas 2D force-directed renderer with subtle depth halos & lighting
   useEffect(() => {
-    if (viewMode !== "graph") return;
+    if (!hasItems || viewMode !== "graph") return;
     const canvas = canvasRef.current;
     const container = containerRef.current;
     if (!canvas || !container) return;
@@ -490,7 +492,7 @@ const KnowledgeGraph: React.FC = () => {
       cancelAnimationFrame(rafId);
       ro.disconnect();
     };
-  }, [viewMode, selectedNodeId, hoveredNodeId, matchingIds]);
+  }, [hasItems, viewMode, selectedNodeId, hoveredNodeId, matchingIds]);
 
   const screenToWorld = (clientX: number, clientY: number) => {
     const canvas = canvasRef.current;

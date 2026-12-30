@@ -5,14 +5,10 @@ import {
   FileCode2,
   FileUp,
   Folder as FolderIcon,
-  Globe,
-  Instagram,
   Link2,
   Loader2,
-  MessageSquare,
   Upload,
   X,
-  Youtube,
 } from "lucide-react";
 import {
   Dialog,
@@ -21,6 +17,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { PastedLink } from "@/components/LinkPreview";
+import { useLinkAutofill } from "@/hooks/useLinkPreview";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -34,7 +32,6 @@ import { contentApi } from "@/lib/api";
 import {
   ACCEPT_ATTRIBUTE,
   MAX_FILE_SIZE_BYTES,
-  detectUrlPlatform,
   formatBytes,
   parseTagList,
   safeHttpUrl,
@@ -83,6 +80,7 @@ const AddContentDialog: React.FC<AddContentDialogProps> = ({
   const [url, setUrl] = useState("");
 
   // Note mode
+  const linkDetails = useLinkAutofill(mode === "url" ? url : "", setTitle, setDescription);
   const [noteBody, setNoteBody] = useState("");
 
   // Submission state
@@ -111,7 +109,6 @@ const AddContentDialog: React.FC<AddContentDialogProps> = ({
   }, [open, defaultMode, defaultFolderId]);
 
   const parsedTags = parseTagList(tagsRaw);
-  const detectedPlatform = url ? detectUrlPlatform(url) : "url";
 
   const pickFile = (candidate: File | null) => {
     setError(null);
@@ -309,7 +306,7 @@ const AddContentDialog: React.FC<AddContentDialogProps> = ({
                     Drop a file here, or <span className="text-primary underline-offset-2 hover:underline">browse</span>
                   </p>
                   <p className="mt-1.5 max-w-sm text-xs text-muted-foreground">
-                    PDF, DOCX, TXT, MD, images, audio, or MP4 · max {formatBytes(MAX_FILE_SIZE_BYTES)}
+                    PDF, Word, PowerPoint, Excel, ebooks, emails, text, images, audio or video · max {formatBytes(MAX_FILE_SIZE_BYTES)}
                   </p>
                 </div>
               ) : (
@@ -349,21 +346,7 @@ const AddContentDialog: React.FC<AddContentDialogProps> = ({
                   required={mode === "url"}
                 />
               </div>
-              <div className="flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
-                <span>Detected:</span>
-                <span className={cn("inline-flex items-center gap-1 rounded-md border px-2 py-0.5", detectedPlatform === "youtube" ? "border-rose-500/40 bg-rose-500/10 text-rose-300" : "border-border bg-secondary/40")}>
-                  <Youtube className="h-3 w-3" /> YouTube
-                </span>
-                <span className={cn("inline-flex items-center gap-1 rounded-md border px-2 py-0.5", detectedPlatform === "twitter" ? "border-sky-500/40 bg-sky-500/10 text-sky-300" : "border-border bg-secondary/40")}>
-                  <MessageSquare className="h-3 w-3" /> X / Twitter
-                </span>
-                <span className={cn("inline-flex items-center gap-1 rounded-md border px-2 py-0.5", detectedPlatform === "instagram" ? "border-pink-500/40 bg-pink-500/10 text-pink-300" : "border-border bg-secondary/40")}>
-                  <Instagram className="h-3 w-3" /> Instagram
-                </span>
-                <span className={cn("inline-flex items-center gap-1 rounded-md border px-2 py-0.5", detectedPlatform === "url" && url ? "border-cyan-500/40 bg-cyan-500/10 text-cyan-300" : "border-border bg-secondary/40")}>
-                  <Globe className="h-3 w-3" /> Web Page
-                </span>
-              </div>
+              <PastedLink details={linkDetails} />
             </TabsContent>
 
             <TabsContent value="note" className="mt-0 space-y-2">
@@ -421,7 +404,7 @@ const AddContentDialog: React.FC<AddContentDialogProps> = ({
                   <Label htmlFor="content-tags">Tags (comma-separated)</Label>
                   <Input
                     id="content-tags"
-                    placeholder="ai, design, research"
+                    placeholder="For example: ai, design"
                     value={tagsRaw}
                     onChange={(e) => setTagsRaw(e.target.value)}
                   />
