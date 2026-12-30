@@ -12,7 +12,7 @@ module.exports = async function migrate() {
     await applied.updateOne({ _id: name }, { $set: { appliedAt: new Date() } }, { upsert: true });
     console.log(`Applied migration ${name}`);
   }
-  for (const model of ['User', 'Content', 'Job', 'Folder', 'Activity', 'Subscription']) {
+  for (const model of ['User', 'Content', 'Job', 'Folder', 'Activity', 'Subscription', 'Note', 'Notebook']) {
     await require(`../models/${model}`).createIndexes();
   }
 };

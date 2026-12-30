@@ -61,15 +61,20 @@ exports.openOriginal = (content) => call({
   method: 'get', url: `${path(content)}/file`, responseType: 'stream', timeout: 60000,
 });
 
-exports.summarize = (content, { language }) => call({
-  method: 'post', url: `${path(content)}/summary`, data: { language }, timeout: 90000,
+exports.summarize = (content, { language, focus }) => call({
+  method: 'post', url: `${path(content)}/summary`, data: { language, focus }, timeout: 90000,
 });
 
 exports.preview = (url) => call({ method: 'post', url: '/preview', data: { url }, timeout: 25000 });
 
-exports.query = ({ userId, query, excludeContentIds, language }) => call({
+exports.text = (content) => call({ method: 'get', url: `${path(content)}/text`, timeout: 60000 });
+
+exports.query = ({ userId, query, excludeContentIds = [], contentId, language }) => call({
   method: 'post',
   url: '/query',
-  data: { user_id: String(userId), query, exclude_content_ids: excludeContentIds.map(String), language },
+  data: {
+    user_id: String(userId), query, language,
+    exclude_content_ids: excludeContentIds.map(String), ...(contentId && { content_id: String(contentId) }),
+  },
   timeout: 90000,
 });

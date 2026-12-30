@@ -6,6 +6,16 @@ import type {
   ContentItem,
   ContentQueryParams,
   Folder,
+  FolderInput,
+  Mark,
+  Note,
+  Notebook,
+  NotebookListItem,
+  NotebookShare,
+  NoteLayers,
+  PublicNotebook,
+  Review,
+  Topic,
   PaginatedResponse,
   PlanId,
   SearchResponse,
@@ -314,15 +324,15 @@ export const contentApi = {
 
 export const foldersApi = {
   list: () => apiRequest<ApiSuccess<Folder[]>>("/api/folders"),
-  create: (name: string) =>
+  create: (payload: FolderInput) =>
     apiRequest<ApiSuccess<Folder>>("/api/folders", {
       method: "POST",
-      body: JSON.stringify({ name }),
+      body: JSON.stringify(payload),
     }),
-  rename: (id: string, name: string) =>
+  update: (id: string, payload: FolderInput) =>
     apiRequest<ApiSuccess<Folder>>(`/api/folders/${id}`, {
       method: "PUT",
-      body: JSON.stringify({ name }),
+      body: JSON.stringify(payload),
     }),
   remove: (id: string) =>
     apiRequest<{ success: true; message?: string }>(`/api/folders/${id}`, {
@@ -330,11 +340,64 @@ export const foldersApi = {
     }),
 };
 
+export const notesApi = {
+  get: (id: string) => apiRequest<ApiSuccess<Note>>(`/api/content/${id}/note`),
+  save: (id: string, payload: { revision: number; marks?: Mark[]; summary?: string }) =>
+    apiRequest<ApiSuccess<NoteLayers>>(`/api/content/${id}/note`, {
+      method: "PUT",
+      body: JSON.stringify(payload),
+    }),
+  saveText: (id: string, payload: { revision: number; text: string }) =>
+    apiRequest<ApiSuccess<NoteLayers & { marksLost: number }>>(`/api/content/${id}/text`, {
+      method: "PUT",
+      body: JSON.stringify(payload),
+    }),
+  suggestSummary: (id: string) =>
+    apiRequest<ApiSuccess<{ summary: string }>>(`/api/content/${id}/note/suggest`, { method: "POST" }),
+};
+
+type NotebookInput = Partial<Pick<Notebook, "title" | "intro" | "draft"> & { items: string[] }>;
+
+export const notebooksApi = {
+  list: () => apiRequest<ApiSuccess<NotebookListItem[]>>("/api/notebooks"),
+  create: (payload: NotebookInput) =>
+    apiRequest<ApiSuccess<Notebook>>("/api/notebooks", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  get: (id: string) => apiRequest<ApiSuccess<Notebook>>(`/api/notebooks/${id}`),
+  update: (id: string, payload: NotebookInput) =>
+    apiRequest<ApiSuccess<Notebook>>(`/api/notebooks/${id}`, {
+      method: "PUT",
+      body: JSON.stringify(payload),
+    }),
+  remove: (id: string) => apiRequest<{ success: true }>(`/api/notebooks/${id}`, { method: "DELETE" }),
+  share: (id: string) =>
+    apiRequest<ApiSuccess<NotebookShare>>(`/api/notebooks/${id}/link`, { method: "POST" }),
+  updateShare: (id: string) =>
+    apiRequest<ApiSuccess<NotebookShare>>(`/api/notebooks/${id}/link`, { method: "PUT" }),
+  unshare: (id: string) => apiRequest<{ success: true }>(`/api/notebooks/${id}/link`, { method: "DELETE" }),
+  getPublic: (token: string) =>
+    apiRequest<ApiSuccess<PublicNotebook>>(`/api/public/notebooks/${encodeURIComponent(token)}`, {
+      skipAuthRedirect: true,
+    }),
+};
+
+export const reviewApi = {
+  get: () => apiRequest<ApiSuccess<Review>>("/api/review"),
+  topics: () => apiRequest<ApiSuccess<Topic[]>>("/api/topics/suggested"),
+  dismissTopic: (topic: string) =>
+    apiRequest<{ success: true }>("/api/topics/dismiss", {
+      method: "POST",
+      body: JSON.stringify({ topic }),
+    }),
+};
+
 export const searchApi = {
-  ask: (query: string, language?: string) =>
+  ask: (query: string, { contentId, language }: { contentId?: string; language?: string } = {}) =>
     apiRequest<ApiSuccess<SearchResponse>>("/api/search", {
       method: "POST",
-      body: JSON.stringify({ query, language }),
+      body: JSON.stringify({ query, contentId, language }),
     }),
 };
 

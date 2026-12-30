@@ -17,6 +17,17 @@ MIN_TO_SUMMARIZE = 300  # characters; a summary of less would only repeat it
 splitter = RecursiveCharacterTextSplitter(chunk_size=1000, chunk_overlap=200)
 
 
+def join_chunks(chunks: list[str]) -> str:
+    """Rebuild a text from its chunks, leaving out the part each repeats from the one before."""
+    text = ""
+    for chunk in chunks:
+        limit = min(len(text), len(chunk), splitter._chunk_overlap)
+        shared = next((n for n in range(limit, 0, -1) if text.endswith(chunk[:n])), 0)
+        # The splitter trims chunks, so a break between two that don't overlap was lost.
+        text += chunk[shared:] if shared >= 10 else ("\n\n" if text else "") + chunk
+    return text
+
+
 class Coordinator:
     """Serialises work per content item and rejects attempts that are out of date.
 
@@ -92,12 +103,12 @@ class Ingestor:
                 "summary": self._summary([d.text for d in documents], language),
             }
 
-    def summarize(self, *, user_id, content_id, language=None) -> str | None:
+    def summarize(self, *, user_id, content_id, language=None, focus="") -> str | None:
         """A new summary of something indexed before. None if there is nothing to summarize."""
         if not self.ai:
             raise TemporaryError("AI summaries need GOOGLE_API_KEY to be configured")
-        text = "\n".join(self.store.texts(user_id, content_id))
-        return self.ai.summarize(text, language) if len(text) >= MIN_TO_SUMMARIZE else None
+        text = join_chunks([p["text"] for p in self.store.passages(user_id, content_id)])
+        return self.ai.summarize(text, language, focus) if len(text) >= MIN_TO_SUMMARIZE else None
 
     def _summary(self, texts, language) -> str | None:
         text = "\n\n".join(texts)

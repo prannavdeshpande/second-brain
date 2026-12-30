@@ -20,12 +20,18 @@ import NotFound from "./pages/NotFound";
 const Dashboard = lazy(() => import("./pages/Dashboard"));
 const ContentLibrary = lazy(() => import("./pages/ContentLibrary"));
 const AskBrain = lazy(() => import("./pages/AskBrain"));
-const KnowledgeGraph = lazy(() => import("./pages/KnowledgeGraph"));
+const BrainMap = lazy(() => import("./pages/BrainMap"));
 const UploadPage = lazy(() => import("./pages/UploadPage"));
 const Documentation = lazy(() => import("./pages/Documentation"));
 const Profile = lazy(() => import("./pages/Profile"));
 const Settings = lazy(() => import("./pages/Settings"));
 const Pricing = lazy(() => import("./pages/Pricing"));
+const Distill = lazy(() => import("./pages/Distill"));
+const Faq = lazy(() => import("./pages/Faq"));
+const Review = lazy(() => import("./pages/Review"));
+const Notebooks = lazy(() => import("./pages/Notebooks"));
+const NotebookEditor = lazy(() => import("./pages/NotebookEditor"));
+const SharedNotebook = lazy(() => import("./pages/SharedNotebook"));
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -74,7 +80,56 @@ const App = () => (
                 }
               />
 
+              <Route
+                path="/n/:token"
+                element={
+                  <Suspense fallback={<RouteFallback />}>
+                    <SharedNotebook />
+                  </Suspense>
+                }
+              />
+
               {/* Authenticated workspace routes */}
+              <Route
+                path="/library/:id"
+                element={
+                  <ProtectedPage>
+                    <Distill />
+                  </ProtectedPage>
+                }
+              />
+              <Route
+                path="/faq"
+                element={
+                  <ProtectedPage>
+                    <Faq />
+                  </ProtectedPage>
+                }
+              />
+              <Route
+                path="/review"
+                element={
+                  <ProtectedPage>
+                    <Review />
+                  </ProtectedPage>
+                }
+              />
+              <Route
+                path="/notebooks"
+                element={
+                  <ProtectedPage>
+                    <Notebooks />
+                  </ProtectedPage>
+                }
+              />
+              <Route
+                path="/notebooks/:id"
+                element={
+                  <ProtectedPage>
+                    <NotebookEditor />
+                  </ProtectedPage>
+                }
+              />
               <Route
                 path="/dashboard"
                 element={
@@ -103,7 +158,7 @@ const App = () => (
                 path="/graph"
                 element={
                   <ProtectedPage>
-                    <KnowledgeGraph />
+                    <BrainMap />
                   </ProtectedPage>
                 }
               />

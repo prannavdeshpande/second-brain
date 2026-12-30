@@ -33,6 +33,7 @@ const ml = {
     ml.query = async () => [200, { answer: 'none', sources: [] }];
     ml.preview = async () => [200, { type: 'url', title: 'T', description: '', image: '' }];
     ml.summary = async () => [200, { summary: null }];
+    ml.text = async () => [200, { text: 'extracted text' }];
     ml.file = async () => [200, 'original bytes'];
   },
   of: (kind) => ml.calls.filter((c) => c.kind === kind),
@@ -47,7 +48,9 @@ const mlServer = http.createServer(async (req, res) => {
     return;
   }
   const url = new URL(req.url, 'http://ml');
-  const kind = req.method === 'DELETE' ? 'purge' : { '/ingest': 'ingest', '/query': 'query', '/preview': 'preview' }[url.pathname] || (url.pathname.endsWith('/summary') ? 'summary' : 'file');
+  const last = url.pathname.split('/').at(-1);
+  const kind = req.method === 'DELETE' ? 'purge'
+    : ['ingest', 'query', 'preview', 'summary', 'text'].includes(last) ? last : 'file';
   const body = Buffer.concat(chunks).toString('latin1');
   const call = { kind, body, url, key: req.headers['x-api-key'], aborted: false };
   call.generation = Number(url.searchParams.get('generation') || /name="generation"\r\n\r\n(\d+)/.exec(body)?.[1]);

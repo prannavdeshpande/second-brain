@@ -15,13 +15,13 @@ export default {
     },
     extend: {
       fontFamily: {
-        display: ['"Fraunces"', "Georgia", "serif"],
-        headline: ['"Fraunces"', "Georgia", "serif"],
-        title: ['"Be Vietnam Pro"', "system-ui", "sans-serif"],
-        sans: ['"Be Vietnam Pro"', "system-ui", "-apple-system", "sans-serif"],
-        body: ['"Be Vietnam Pro"', "system-ui", "sans-serif"],
-        label: ['"Be Vietnam Pro"', "system-ui", "sans-serif"],
-        mono: ['"JetBrains Mono"', "ui-monospace", "SFMono-Regular", "Menlo", "monospace"],
+        display: ['"Familjen Grotesk"', "sans-serif"],
+        headline: ['"Familjen Grotesk"', "sans-serif"],
+        title: ['"Atkinson Hyperlegible Next"', "system-ui", "sans-serif"],
+        sans: ['"Atkinson Hyperlegible Next"', "system-ui", "-apple-system", "sans-serif"],
+        body: ['"Atkinson Hyperlegible Next"', "system-ui", "sans-serif"],
+        label: ['"Atkinson Hyperlegible Next"', "system-ui", "sans-serif"],
+        mono: ['"Atkinson Hyperlegible Mono"', "ui-monospace", "SFMono-Regular", "Menlo", "monospace"],
       },
       colors: {
         border: "hsl(var(--border))",
@@ -67,6 +67,10 @@ export default {
         warning: {
           DEFAULT: "hsl(var(--warning))",
           foreground: "hsl(var(--warning-foreground))",
+        },
+        highlight: {
+          DEFAULT: "hsl(var(--highlight))",
+          foreground: "hsl(var(--highlight-foreground))",
         },
         muted: {
           DEFAULT: "hsl(var(--muted))",

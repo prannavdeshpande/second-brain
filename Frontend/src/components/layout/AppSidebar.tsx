@@ -2,9 +2,13 @@ import React from "react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import {
+  Archive,
+  ArchiveRestore,
   BookOpen,
+  CalendarCheck,
   ChevronLeft,
   ChevronRight,
+  CircleHelp,
   CircleUserRound,
   CreditCard,
   Folder as FolderIcon,
@@ -14,6 +18,7 @@ import {
   LogOut,
   MoreHorizontal,
   Network,
+  NotebookPen,
   Pencil,
   Settings,
   Sparkles,
@@ -32,6 +37,7 @@ import {
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Logo } from "@/components/common/Logo";
 import { useAuth } from "@/contexts/AuthContext";
+import { groupFolders } from "@/lib/folders";
 import { getInitials } from "@/lib/format";
 import type { Folder } from "@/types/api";
 import { cn } from "@/lib/utils";
@@ -52,6 +58,7 @@ interface AppSidebarProps {
   onCreateFolder: () => void;
   onRenameFolder: (folder: Folder) => void;
   onDeleteFolder: (folder: Folder) => void;
+  onArchiveFolder: (folder: Folder) => void;
   onNavigate?: () => void;
   mobile?: boolean;
 }
@@ -65,6 +72,7 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
   onCreateFolder,
   onRenameFolder,
   onDeleteFolder,
+  onArchiveFolder,
   onNavigate,
   mobile = false,
 }) => {
@@ -84,10 +92,13 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
   }> = [
     { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
     { to: "/ask", label: "Ask My Brain", icon: Sparkles },
-    { to: "/graph", label: "Knowledge Graph", icon: Network },
+    { to: "/graph", label: "Your Brain", icon: Network },
     { to: "/library", label: "Content Library", icon: Folders, badge: totalContents },
+    { to: "/review", label: "Weekly Review", icon: CalendarCheck },
+    { to: "/notebooks", label: "Notebooks", icon: NotebookPen },
     { to: "/upload", label: "Upload", icon: Upload },
     { to: "/docs", label: "Documentation", icon: BookOpen },
+    { to: "/faq", label: "FAQ", icon: CircleHelp },
   ];
 
   const planLabel =
@@ -156,7 +167,7 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
             const Icon = item.icon;
             const isActive = item.to
               ? location.pathname === item.to ||
-                (item.to === "/library" && location.pathname.startsWith("/library"))
+                location.pathname.startsWith(`${item.to}/`)
               : false;
 
             const classes = cn(
@@ -227,7 +238,7 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
           <div className="flex flex-col gap-1 border-t border-sidebar-border pt-4">
             <div className="mb-1 flex items-center justify-between px-2">
               <span className="text-xs font-medium text-muted-foreground">
-                Pinned folders
+                Folders
               </span>
               <Tooltip>
                 <TooltipTrigger asChild>
@@ -254,10 +265,15 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
                 Create folder
               </button>
             ) : (
-              folders.map((folder, idx) => {
+              groupFolders(folders).map((group) => (
+                <details key={group.key} open={group.key !== "archive" || group.folders.some((f) => f._id === activeFolderId)}>
+                  <summary className="cursor-pointer rounded px-2 py-1 text-xs text-muted-foreground hover:text-foreground">
+                    {group.label}
+                  </summary>
+                  {group.folders.map((folder) => {
                 const active =
                   location.pathname === "/library" && activeFolderId === folder._id;
-                const colorClass = FOLDER_COLORS[idx % FOLDER_COLORS.length];
+                const colorClass = FOLDER_COLORS[folders.indexOf(folder) % FOLDER_COLORS.length];
                 return (
                   <div
                     key={folder._id}
@@ -279,7 +295,7 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
                       <FolderIcon className={cn("h-3.5 w-3.5 shrink-0", colorClass)} />
                       <span className="truncate text-[13px]">{folder.name}</span>
                     </button>
-                    <span className="pr-0.5 text-xs tabular-nums text-muted-foreground group-hover:hidden">
+                    <span className="pr-0.5 text-xs tabular-nums text-muted-foreground">
                       {folder.itemCount}
                     </span>
                     <DropdownMenu>
@@ -287,14 +303,21 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
                         <button
                           type="button"
                           aria-label={`Folder options for ${folder.name}`}
-                          className="hidden rounded p-0.5 text-muted-foreground hover:bg-surface-high hover:text-foreground group-hover:inline-flex"
+                          className="inline-flex rounded p-0.5 opacity-0 focus-visible:opacity-100 data-[state=open]:opacity-100 [@media(hover:none)]:opacity-100 text-muted-foreground hover:bg-surface-high hover:text-foreground group-hover:opacity-100"
                         >
                           <MoreHorizontal className="h-3.5 w-3.5" />
                         </button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
                         <DropdownMenuItem onClick={() => onRenameFolder(folder)}>
-                          <Pencil className="mr-2 h-3.5 w-3.5" /> Rename
+                          <Pencil className="mr-2 h-3.5 w-3.5" /> Edit
+                        </DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => onArchiveFolder(folder)}>
+                          {folder.archivedAt ? (
+                            <><ArchiveRestore className="mr-2 h-3.5 w-3.5" /> Move out of archive</>
+                          ) : (
+                            <><Archive className="mr-2 h-3.5 w-3.5" /> Archive</>
+                          )}
                         </DropdownMenuItem>
                         <DropdownMenuItem
                           onClick={() => onDeleteFolder(folder)}
@@ -306,7 +329,9 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
                     </DropdownMenu>
                   </div>
                 );
-              })
+              })}
+                </details>
+              ))
             )}
           </div>
         )}

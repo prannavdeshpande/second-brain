@@ -4,6 +4,8 @@ const Content = require('../models/Content');
 const User = require('../models/User');
 const { languageName } = require('../utils/language');
 const uploads = require('./uploads');
+const Note = require('../models/Note');
+const { forgetItems } = require('../controllers/notebookController');
 const ml = require('./mlService');
 const { worker: config } = require('../config/env');
 
@@ -133,6 +135,8 @@ async function purge(job, content) {
       await Content.updateOne(current(attempt), { status: 'cancelled' });
     } else {
       await uploads.remove(attempt.stagedFile);
+      await Note.deleteOne({ content: attempt._id });
+      await forgetItems([attempt._id]);
       await Content.deleteOne(current(attempt));
     }
   }, async () => false); // Never give up on removing user data.

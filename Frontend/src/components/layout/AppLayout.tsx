@@ -103,6 +103,7 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
     void queryClient.invalidateQueries({ queryKey: ["folders"] });
     void queryClient.invalidateQueries({ queryKey: ["user-stats"] });
     void queryClient.invalidateQueries({ queryKey: ["user-activity"] });
+    void queryClient.invalidateQueries({ queryKey: ["review"] });
   };
 
   const openAddContent = (mode: AddContentMode = "file", folderId: string | null = null) => {
@@ -127,6 +128,16 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
       toast.error(err instanceof Error ? err.message : "Could not delete folder.");
     } finally {
       setDeletingFolderBusy(false);
+    }
+  };
+
+  const handleArchiveFolder = async (folder: Folder) => {
+    try {
+      await foldersApi.update(folder._id, { archived: !folder.archivedAt });
+      toast.success(folder.archivedAt ? `"${folder.name}" is active again` : `"${folder.name}" archived`);
+      refreshWorkspace();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not change this folder.");
     }
   };
 
@@ -175,6 +186,7 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
               setEditingFolder(f);
               setFolderDialogOpen(true);
             }}
+            onArchiveFolder={(folder) => void handleArchiveFolder(folder)}
             onDeleteFolder={(f) => setDeletingFolder(f)}
           />
         </div>
@@ -202,6 +214,7 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
                 setEditingFolder(f);
                 setFolderDialogOpen(true);
               }}
+              onArchiveFolder={(folder) => void handleArchiveFolder(folder)}
               onDeleteFolder={(f) => {
                 setMobileOpen(false);
                 setDeletingFolder(f);

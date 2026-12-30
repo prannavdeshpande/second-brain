@@ -117,6 +117,13 @@ const AskBrain: React.FC = () => {
     [folders],
   );
 
+  const about = searchParams.get("about");
+  const aboutQuery = useQuery({
+    queryKey: ["content", "one", about],
+    queryFn: async () => (await contentApi.get(about!)).data,
+    enabled: Boolean(about),
+  });
+
   const statsQuery = useQuery({
     queryKey: ["user-stats"],
     queryFn: async () => (await userApi.stats()).data,
@@ -143,6 +150,7 @@ const AskBrain: React.FC = () => {
   );
 
   const suggestedPrompts = useMemo(() => {
+    if (about) return ["Summarize this in five points.", "What should I remember from this?", "What questions does this leave open?"];
     const tags = (statsQuery.data?.tags ?? []).slice(0, 2).map((t) => t.name);
     const ready = (readyCheckQuery.data ?? []).filter((i) => i.status === "ready");
     const list: string[] = [];
@@ -151,7 +159,7 @@ const AskBrain: React.FC = () => {
     if (tags[1]) list.push(`What key concepts appear across my ${tags[1]} notes?`);
     if (list.length < 3) list.push("What are the most important takeaways across my library?");
     return list.slice(0, 3);
-  }, [statsQuery.data?.tags, readyCheckQuery.data]);
+  }, [about, statsQuery.data?.tags, readyCheckQuery.data]);
 
   const runQuery = async (raw: string) => {
     const q = raw.trim();
@@ -161,7 +169,7 @@ const AskBrain: React.FC = () => {
     setHighlightedCite(null);
     const started = performance.now();
     try {
-      const res = await searchApi.ask(q, language);
+      const res = await searchApi.ask(q, { contentId: about ?? undefined, language });
       const durationMs = Math.max(100, Math.round(performance.now() - started));
       const turn: ConversationTurn = {
         id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
@@ -191,7 +199,7 @@ const AskBrain: React.FC = () => {
       autoAskedRef.current = q;
       setQueryInput(q);
       void runQuery(q);
-      setSearchParams({}, { replace: true });
+      setSearchParams(about ? { about } : {}, { replace: true });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchParams]);
@@ -427,6 +435,17 @@ const AskBrain: React.FC = () => {
               </div>
             )}
           </div>
+
+          {about && (
+            <div className="flex items-center justify-between gap-3 rounded border border-primary/50 bg-surface-low px-4 py-2 text-sm">
+              <span className="min-w-0 truncate">
+                Asking only about <strong>{aboutQuery.data?.title ?? "one item"}</strong>
+              </span>
+              <Button size="sm" variant="ghost" onClick={() => setSearchParams({}, { replace: true })}>
+                Ask everything
+              </Button>
+            </div>
+          )}
 
           {/* Prompt Composer */}
           <form

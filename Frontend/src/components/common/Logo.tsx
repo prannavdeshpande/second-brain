@@ -9,7 +9,7 @@ interface LogoProps {
 
 /**
  * Official Stitch Brand Mark: 3-node knowledge branch inside a cobalt (#1A73E8) rounded square,
- * paired with Fraunces headline wordmark.
+ * paired with the headline wordmark.
  */
 export const Logo: React.FC<LogoProps> = ({
   className,

@@ -306,7 +306,7 @@ class FakeAI:
     def embed(self, texts, query=False):
         return LetterEmbedding()([t.lower().replace("gato", "cat") for t in texts])
 
-    def summarize(self, text, language=None):
+    def summarize(self, text, language=None, focus=""):
         self.calls.append(("summary", language))
         return f"Summary of {len(text)}"
 
@@ -578,6 +578,14 @@ def test_answers_follow_the_language(google):
         Answerer(None)("Why?", [])
 
 
+def test_marked_passages_shape_the_summary(google):
+    ai, server = google
+    ai.summarize("Long text", "Hindi", "the key part")
+    body = server.seen[-1][1]
+    assert "Long text" in body["contents"][0]["parts"][0]["text"] and "the key part" in body["contents"][0]["parts"][0]["text"]
+    assert "Write in Hindi." in body["systemInstruction"]["parts"][0]["text"]
+
+
 def test_every_text_gets_its_own_vector(google):
     ai, server = google
     assert len(ai.embed(["one", "two"])) == 2
@@ -640,3 +648,19 @@ def test_link_previews(monkeypatch, service):
     assert preview("https://x.com/jack/status/20").json()["title"] == "X post by @jack"
     assert preview("https://example.com/gone").status_code == 422
     assert preview("file:///etc/passwd").status_code == 422
+
+
+def test_text_is_rebuilt_from_chunks(service):
+    words = " ".join(f"word{i}" for i in range(900))
+    upload(service, words)
+    assert service.get("/content/u1/c1/text").json() == {"text": words}
+    assert service.get("/content/u2/c1/text").status_code == 404
+    assert ingest.join_chunks(["First part.", "Second part."]) == "First part.\n\nSecond part."
+
+
+def test_question_about_one_item_reads_all_of_it(service):
+    upload(service, " ".join(f"word{i}" for i in range(2000)), cid="c1")
+    upload(service, "hello hello hello", cid="c2")
+    sources = ask(service, content_id="c1")["sources"]
+    assert len(sources) > 5 and {s["content_id"] for s in sources} == {"c1"}
+    assert ask(service, user="u2", content_id="c1")["sources"] == []

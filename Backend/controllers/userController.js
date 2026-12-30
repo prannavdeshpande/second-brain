@@ -2,6 +2,8 @@ const User = require('../models/User');
 const Activity = require('../models/Activity');
 const Content = require('../models/Content');
 const Folder = require('../models/Folder');
+const Note = require('../models/Note');
+const Notebook = require('../models/Notebook');
 const Subscription = require('../models/Subscription');
 const stripeService = require('../services/stripe');
 const { enqueue } = require('../services/queue');
@@ -73,14 +75,16 @@ exports.getStats = async (req, res) => {
 
 exports.exportData = async (req, res) => {
   const owned = { user: req.user._id };
-  const [contents, folders, activity] = await Promise.all([
+  const [contents, folders, activity, notes, notebooks] = await Promise.all([
     Content.find({ ...owned, status: { $ne: 'deleting' } },
       'title description tags contentType source fileType size aiSummary folder isPublic isFavorite createdAt updatedAt').lean(),
-    Folder.find(owned, 'name createdAt').lean(),
+    Folder.find(owned, 'name kind goal deadline archivedAt createdAt').lean(),
     Activity.find(owned, 'action title createdAt').lean(),
+    Note.find(owned, 'content marks summary updatedAt').lean(),
+    Notebook.find(owned, 'title intro draft items createdAt updatedAt').lean(),
   ]);
   res.attachment('second-brain-export.json');
-  res.json({ exportedAt: new Date(), user: req.user, folders, contents, activity });
+  res.json({ exportedAt: new Date(), user: req.user, folders, contents, activity, notes, notebooks });
 };
 
 exports.deleteAccount = async (req, res) => {
@@ -107,7 +111,7 @@ exports.deleteAccount = async (req, res) => {
   await removeContent();
   await Promise.all([
     Content.updateMany({ sharedWith: user._id }, { $pull: { sharedWith: user._id } }),
-    ...[Folder, Activity, Subscription].map((Model) => Model.deleteMany({ user: user._id })),
+    ...[Folder, Activity, Subscription, Note, Notebook].map((Model) => Model.deleteMany({ user: user._id })),
   ]);
   for (const contentId of await Content.find({ user: user._id }).distinct('_id')) await enqueue(contentId);
   res.json({ success: true, message: 'Account deleted' });

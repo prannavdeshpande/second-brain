@@ -80,9 +80,23 @@ export interface ContentItem {
   canRetry?: boolean;
 }
 
+export type FolderKind = "project" | "area" | "resource";
+
+export interface FolderInput {
+  name?: string;
+  kind?: FolderKind;
+  goal?: string | null;
+  deadline?: string | null;
+  archived?: boolean;
+}
+
 export interface Folder {
   _id: string;
   name: string;
+  kind: FolderKind;
+  goal: string | null;
+  deadline: string | null;
+  archivedAt: string | null;
   createdAt?: string;
   itemCount: number;
 }
@@ -163,4 +177,92 @@ export interface LinkDetails {
   title: string;
   description: string;
   image: string;
+}
+
+export type MarkLevel = "bold" | "highlight";
+
+export interface Mark {
+  start: number;
+  end: number;
+  level: MarkLevel;
+  quote: string;
+}
+
+export interface NoteLayers {
+  marks: Mark[];
+  summary: string;
+  revision: number;
+  stage: 1 | 2 | 3 | 4;
+}
+
+export interface Note extends NoteLayers {
+  text: string;
+  truncated: boolean;
+  editable: boolean;
+}
+
+export interface NotebookShare {
+  token: string | null;
+  updatedAt: string;
+}
+
+export interface NotebookItem {
+  _id: string;
+  title: string;
+  description: string;
+  contentType: ContentType;
+  fileType?: string;
+  source: string;
+  status?: ContentStatus;
+  summary: string;
+  highlights: string[];
+}
+
+export interface Notebook {
+  _id: string;
+  title: string;
+  intro: string;
+  draft: string;
+  items: NotebookItem[];
+  share: NotebookShare | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface NotebookListItem extends Pick<Notebook, "_id" | "title" | "intro" | "createdAt" | "updatedAt"> {
+  itemCount: number;
+  isShared: boolean;
+}
+
+export interface PublicNotebook {
+  title: string;
+  intro: string;
+  draft: string;
+  author: string;
+  updatedAt: string;
+  items: Array<{
+    title: string;
+    contentType: ContentType;
+    fileType?: string;
+    url?: string;
+    summary: string;
+    highlights: string[];
+    text?: string;
+  }>;
+}
+
+export type ReviewItem = Pick<ContentItem, "_id" | "title" | "description" | "contentType" | "fileType" | "createdAt">;
+
+export interface Review {
+  inbox: { count: number; items: ReviewItem[] };
+  toDistill: { count: number; items: ReviewItem[] };
+  projects: Array<{ _id: string; name: string; goal?: string; deadline?: string }>;
+  resurface: ReviewItem | null;
+}
+
+export interface Topic {
+  topic: string;
+  reason: string;
+  question: string;
+  contentIds: string[];
 }
