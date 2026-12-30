@@ -1,6 +1,8 @@
 const crypto = require('crypto');
 const Job = require('../models/Job');
 const Content = require('../models/Content');
+const User = require('../models/User');
+const { languageName } = require('../utils/language');
 const uploads = require('./uploads');
 const ml = require('./mlService');
 const { worker: config } = require('../config/env');
@@ -97,15 +99,20 @@ async function ingest(job, content) {
   if (!attempt) return finish(job);
 
   await run(job, attempt, async (signal) => {
+    const owner = await User.findById(attempt.user, 'language').lean();
     const file = attempt.stagedFile && uploads.read(attempt.stagedFile);
     let result;
     try {
-      result = await ml.ingest(attempt, { file, signal });
+      result = await ml.ingest(attempt, { file, signal, language: languageName(owner?.language) });
     } finally {
       file?.destroy();
     }
     const { modifiedCount } = await Content.updateOne(current(attempt), {
-      $set: { status: 'ready', contentType: result.type, ...(result.s3_path && { s3Path: result.s3_path }) },
+      $set: {
+        status: 'ready', contentType: result.type, isPartial: Boolean(result.partial),
+        ...(result.summary && { aiSummary: result.summary }),
+        ...(result.s3_path && { s3Path: result.s3_path }),
+      },
       $unset: { stagedFile: 1, error: 1 },
     });
     if (modifiedCount) await uploads.remove(attempt.stagedFile);

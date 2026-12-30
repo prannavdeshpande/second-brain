@@ -68,7 +68,7 @@ Any authenticated endpoint can return 401 and 500, so the sections below leave t
 |---|---|
 | Register, login, change password, delete account (counted together) | 20 per 15 minutes per IP address (`AUTH_RATE_LIMIT`) |
 | Add content, retry (counted together) | 30 per minute per user |
-| AI search | 30 per minute per user |
+| AI search, AI summaries (counted together) | 30 per minute per user |
 | Share | 20 per minute per user |
 
 ---
@@ -206,6 +206,8 @@ Errors: `400` new password invalid, `403` current password wrong, `429`.
 | [`GET /api/content/:id/download`](#download-the-original) | Same as `GET /api/content/:id` |
 | [`POST /api/content/:id/cancel`](#cancel-and-retry) | Owner |
 | [`POST /api/content/:id/retry`](#cancel-and-retry) | Owner |
+| [`POST /api/content/preview`](#link-preview) | Any signed-in user |
+| [`POST /api/content/:id/summary`](#ai-summary) | Owner |
 | [`GET /api/content/:id/share`](#sharing-and-public-content) | Owner |
 | [`POST /api/content/:id/share`](#sharing-and-public-content) | Owner |
 | [`DELETE /api/content/:id/share/:userId`](#sharing-and-public-content) | Owner |
@@ -231,6 +233,8 @@ An item **you own**:
   "updatedAt": "2026-01-31T09:30:12.000Z",
   "isOwner": true,
   "status": "ready",
+  "aiSummary": "The paper introduces...\n- Key point",
+  "isPartial": false,
   "isFavorite": false,
   "folder": null,
   "sharedWith": [],
@@ -239,7 +243,7 @@ An item **you own**:
 ```
 
 **Someone else's** item has everything up to `updatedAt`, plus `"isOwner": false` and
-`"owner": { "name": "Ada" }`. It never has `status`, `error`, `isFavorite`, `folder`, `sharedWith` or
+`"owner": { "name": "Ada" }`. It never has `status`, `error`, `aiSummary`, `isPartial`, `isFavorite`, `folder`, `sharedWith` or
 `canRetry`. Check `isOwner` before showing any of those, or any edit button.
 
 | Field | Notes |
@@ -251,10 +255,20 @@ An item **you own**:
 | `updatedAt` | Also changes when the processing status does |
 | `status` | See [Background processing](#background-processing) |
 | `error` | Only present after a failed attempt |
+| `aiSummary` | Missing if there is none. See [AI summary](#ai-summary) |
+| `isPartial` | The link gave only a title and description |
 | `isFavorite` | The owner's own favorite. You can't favorite other people's items |
 | `folder` | A folder `_id`, or `null` |
 | `sharedWith` | User ids. Emails are in `GET /api/content/:id/share` |
 | `owner` | Can be missing if that account has just been deleted |
+
+### Link preview
+
+`POST /api/content/preview` with `{ "url": "https://..." }`, to fill in a form before saving a link.
+`200` → `{ "success": true, "data": { "type": "youtube", "title": "...", "description": "...", "image": "https://..." } }`
+
+`description` and `image` can be `""`. X and Instagram give only a generic title. Errors: `400`, `422` the site
+refused or the link is wrong, `429` (60 per minute), `503`. The link can still be saved after an error.
 
 ### Add content
 
@@ -270,9 +284,15 @@ An item **you own**:
 | `folder` | The `_id` of one of your folders |
 | `isPublic` | `true` / `false`, also as text. Default `false` |
 
-**File types:** `pdf docx txt md` · `jpg jpeg png gif bmp tiff webp` · `mp3 mp4 wav m4a flac ogg`.
-Checked by extension on upload; a damaged or mislabelled file fails later, during processing. Images
-and audio also need extra software on the server, and fail with a clear `error` without it.
+**File types:** `pdf docx pptx xlsx epub eml html htm csv txt md` ·
+`jpg jpeg png gif bmp tiff webp heic heif` · `mp3 mp4 wav m4a flac ogg aac mov webm`.
+Checked by extension on upload; a damaged or mislabelled file fails later, during processing. With
+`GOOGLE_API_KEY` set, Gemini reads images, recordings and scanned PDFs. Without it, images and audio need
+extra software on the server and fail with a clear `error` otherwise.
+
+**Links** can also point straight to such a file. Pages behind a login or that load their text with scripts
+often give only a title and description: the item is then `ready` with `isPartial: true`. YouTube videos are
+saved word for word with `RAPIDAPI_KEY`, or as detailed notes written by Gemini without it.
 
 There is no separate type for notes: upload the text as a `.md` file.
 
@@ -438,9 +458,27 @@ Errors: `400`, `404` not your folder, `409` you already have a folder with this 
 
 ---
 
+## AI summary
+
+New items get a summary while they are processed, if `GOOGLE_API_KEY` is set and they have at least 300
+characters. It is in `aiSummary`, plain text with key points on lines starting with `- `, and only the owner
+sees it. If it can't be made, the item is saved without one.
+
+`POST /api/content/:id/summary` writes it again, or for the first time for older items. No body.
+`200` → `{ "success": true, "data": { "aiSummary": "..." } }`
+
+Errors: `404`, `409` not processed yet, `422` too little text, `429`, `503` the AI provider is unavailable
+or not configured.
+
+---
+
 ## AI search
 
 `POST /api/search` with `{ "query": "How do plants make energy?" }` (at most 2000 characters)
+
+Questions can be in any language, also about items in another one. The answer is in the language of the
+question, or in the profile's `language` if set. Send `language` to choose for one question: a code such as
+`hi`, or `""` for that of the question.
 
 ```json
 {
@@ -488,8 +526,9 @@ not configured.
 
 ### Profile
 
-`GET /api/user/profile` (the same as `GET /api/auth/me`), and `PUT /api/user/profile` with
-`{ "name": "Ada" }` (required, at most 100 characters), both return:
+`GET /api/user/profile` (the same as `GET /api/auth/me`), and `PUT /api/user/profile` with `name`
+(at most 100 characters) and/or `language` (a code such as `hi` or `pt-BR`, used for answers and summaries;
+`null` clears it), both return:
 
 ```json
 {

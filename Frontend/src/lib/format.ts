@@ -4,6 +4,13 @@ import type { ContentType } from "@/types/api";
 export const ALLOWED_EXTENSIONS = [
   "pdf",
   "docx",
+  "pptx",
+  "xlsx",
+  "epub",
+  "eml",
+  "html",
+  "htm",
+  "csv",
   "txt",
   "md",
   "jpg",
@@ -13,13 +20,21 @@ export const ALLOWED_EXTENSIONS = [
   "bmp",
   "tiff",
   "webp",
+  "heic",
+  "heif",
   "mp3",
   "mp4",
   "wav",
   "m4a",
   "flac",
   "ogg",
+  "aac",
+  "mov",
+  "webm",
 ] as const;
+
+export const DOCUMENT_EXTS = new Set(["txt", "docx", "pptx", "xlsx", "epub", "eml", "html", "htm", "csv"]);
+export const VIDEO_EXTS = new Set(["mp4", "mov", "webm"]);
 
 export const ALLOWED_EXTENSIONS_SET = new Set<string>(ALLOWED_EXTENSIONS);
 
@@ -157,7 +172,7 @@ export function getContentKindInfo(contentType?: ContentType, fileType?: string)
       dotColor: "#FFB3B1",
     };
   }
-  if (ext === "txt" || ext === "docx") {
+  if (DOCUMENT_EXTS.has(ext)) {
     return {
       label: ext.toUpperCase(),
       colorClass: "text-primary",
@@ -181,7 +196,7 @@ export function getContentKindInfo(contentType?: ContentType, fileType?: string)
       dotColor: "#fbbf24",
     };
   }
-  if (ext === "mp4") {
+  if (VIDEO_EXTS.has(ext)) {
     return {
       label: "Video",
       colorClass: "text-fuchsia-400",
@@ -236,6 +251,14 @@ export function detectUrlPlatform(raw: string): "youtube" | "twitter" | "instagr
   } catch {
     return "url";
   }
+}
+
+export function youtubeId(raw: string): string | null {
+  if (detectUrlPlatform(raw) !== "youtube") return null;
+  const { hostname, pathname, searchParams } = new URL(raw);
+  const [first, second] = pathname.split("/").filter(Boolean);
+  const id = hostname === "youtu.be" ? first : searchParams.get("v") ?? (["shorts", "embed", "live", "v"].includes(first) ? second : null);
+  return id && /^[\w-]{11}$/.test(id) ? id : null;
 }
 
 export function parseTagList(raw: string): string[] {

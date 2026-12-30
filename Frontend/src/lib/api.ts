@@ -1,4 +1,5 @@
 import type {
+  LinkDetails,
   ActivityEntry,
   ApiSuccess,
   BillingPeriod,
@@ -293,6 +294,10 @@ export const contentApi = {
     apiRequest<ApiSuccess<ContentItem>>(`/api/content/${id}/retry`, {
       method: "POST",
     }),
+  preview: (url: string) =>
+    apiRequest<ApiSuccess<LinkDetails>>("/api/content/preview", { method: "POST", body: JSON.stringify({ url }) }),
+  summarize: (id: string) =>
+    apiRequest<ApiSuccess<{ aiSummary: string }>>(`/api/content/${id}/summary`, { method: "POST" }),
   download: (id: string) => apiDownloadBlob(`/api/content/${id}/download`),
   listShares: (id: string) =>
     apiRequest<ApiSuccess<ShareRecipient[]>>(`/api/content/${id}/share`),
@@ -326,19 +331,19 @@ export const foldersApi = {
 };
 
 export const searchApi = {
-  ask: (query: string) =>
+  ask: (query: string, language?: string) =>
     apiRequest<ApiSuccess<SearchResponse>>("/api/search", {
       method: "POST",
-      body: JSON.stringify({ query }),
+      body: JSON.stringify({ query, language }),
     }),
 };
 
 export const userApi = {
   profile: () => apiRequest<ApiSuccess<UserProfile>>("/api/user/profile"),
-  updateProfile: (name: string) =>
+  updateProfile: (changes: { name?: string; language?: string | null }) =>
     apiRequest<ApiSuccess<UserProfile>>("/api/user/profile", {
       method: "PUT",
-      body: JSON.stringify({ name }),
+      body: JSON.stringify(changes),
     }),
   stats: () => apiRequest<ApiSuccess<UserStats>>("/api/user/stats"),
   activity: () => apiRequest<ApiSuccess<ActivityEntry[]>>("/api/user/activity"),

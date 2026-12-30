@@ -7,6 +7,7 @@ const ml = require('../services/mlService');
 const uploads = require('../services/uploads');
 const { enqueue } = require('../services/queue');
 const { hasRoom } = require('../services/plans');
+const { languageName } = require('../utils/language');
 const { HttpError, str, bool, id, tags, paging } = require('../utils/http');
 
 const logActivity = async (userId, action, { _id, title }) => {
@@ -29,8 +30,10 @@ function view(content, userId) {
   if (String(owner?._id || owner) !== String(userId)) {
     return { ...shared, isOwner: false, owner: owner?.name ? { name: owner.name } : undefined };
   }
-  const { status, error, isFavorite, folder, sharedWith } = content;
-  return { ...shared, isOwner: true, status, error, isFavorite, folder: folder ?? null, sharedWith, canRetry: canRetry(content) };
+  const { status, error, isFavorite, folder, sharedWith, aiSummary, isPartial } = content;
+  return {
+    ...shared, isOwner: true, status, error, aiSummary, isPartial, isFavorite, folder: folder ?? null, sharedWith, canRetry: canRetry(content),
+  };
 }
 
 async function findOwned(req) {
@@ -263,4 +266,32 @@ exports.unshareContent = async (req, res) => {
   );
   if (!updated) throw new HttpError(404, 'Content not found');
   res.json({ success: true, data: view(updated, req.user._id) });
+};
+
+/** Writes the summary again, or for the first time for items saved before summaries existed. */
+exports.summarizeContent = async (req, res) => {
+  const content = await findOwned(req);
+  if (content.status !== 'ready') throw new HttpError(409, 'This item has not been processed yet');
+  let summary;
+  try {
+    ({ summary } = await ml.summarize(content, { language: languageName(req.user.language) }));
+  } catch (error) {
+    throw new HttpError(503, error.message);
+  }
+  if (!summary) throw new HttpError(422, 'This item has too little text to summarize');
+  // Not saved if the item was removed or processed again meanwhile.
+  await Content.updateOne({ _id: content._id, generation: content.generation, status: 'ready' }, { aiSummary: summary });
+  res.json({ success: true, data: { aiSummary: summary } });
+};
+
+/** The title, description and picture of a link, before it is saved. */
+exports.previewLink = async (req, res) => {
+  const url = readUrl(req.body.url);
+  if (!url) throw new HttpError(400, 'URL is required');
+  try {
+    const { type, title, description, image } = await ml.preview(url);
+    res.json({ success: true, data: { type, title: title.slice(0, 300), description: description.slice(0, 1000), image } });
+  } catch (error) {
+    throw new HttpError(error.permanent ? 422 : 503, error.message);
+  }
 };

@@ -7,6 +7,7 @@ const stripeService = require('../services/stripe');
 const { enqueue } = require('../services/queue');
 const { getPlan } = require('../services/plans');
 const { checkPassword } = require('./authController');
+const { readLanguage } = require('../utils/language');
 const { HttpError, str } = require('../utils/http');
 
 exports.getProfile = async (req, res) => {
@@ -29,7 +30,10 @@ exports.getProfile = async (req, res) => {
 };
 
 exports.updateProfile = async (req, res) => {
-  req.user.name = str(req.body.name, 'Name', { required: true, max: 100 });
+  const { name, language } = req.body;
+  if (name === undefined && language === undefined) throw new HttpError(400, 'Nothing to update');
+  if (name !== undefined) req.user.name = str(name, 'Name', { required: true, max: 100 });
+  if (language !== undefined) req.user.language = readLanguage(language) ?? undefined;
   await req.user.save();
   await exports.getProfile(req, res);
 };
@@ -71,7 +75,7 @@ exports.exportData = async (req, res) => {
   const owned = { user: req.user._id };
   const [contents, folders, activity] = await Promise.all([
     Content.find({ ...owned, status: { $ne: 'deleting' } },
-      'title description tags contentType source fileType size folder isPublic isFavorite createdAt updatedAt').lean(),
+      'title description tags contentType source fileType size aiSummary folder isPublic isFavorite createdAt updatedAt').lean(),
     Folder.find(owned, 'name createdAt').lean(),
     Activity.find(owned, 'action title createdAt').lean(),
   ]);

@@ -1,24 +1,43 @@
 """Turns a URL into text documents."""
+import json
 import logging
 import os
 import re
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 from io import BytesIO
-from urllib.parse import parse_qs, urljoin, urlparse
+from urllib.parse import parse_qs, quote, unquote, urljoin, urlparse
 
 import requests
 from bs4 import BeautifulSoup
 
 from errors import ExtractionError, TemporaryError
-from extract import Document, ocr_image, transcribe
+from extract import Document, extract_file, ocr_image, transcribe
+from gemini import READ_IMAGE, READ_MEDIA
 from safe_http import download
 
 log = logging.getLogger(__name__)
 
+MAX_PREVIEW_BYTES = 2 * 1024 * 1024
 MAX_PAGE_BYTES = 10 * 1024 * 1024
 MAX_IMAGE_BYTES = 10 * 1024 * 1024
 MAX_VIDEO_BYTES = 200 * 1024 * 1024
 MAX_PAGE_IMAGES = 5
+MAX_FILE_BYTES = 50 * 1024 * 1024
+SHORT_PAGE = 300  # characters
+
+# Links straight to a file, by the type the site reports.
+FILES = {
+    "application/pdf": "pdf", "application/epub+zip": "epub", "message/rfc822": "eml", "text/csv": "csv",
+    "text/markdown": "md",
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "docx",
+    "application/vnd.openxmlformats-officedocument.presentationml.presentation": "pptx",
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": "xlsx",
+    "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif", "image/heic": "heic",
+    "audio/mpeg": "mp3", "audio/mp3": "mp3", "audio/mp4": "m4a", "audio/x-m4a": "m4a", "audio/wav": "wav",
+    "audio/x-wav": "wav", "audio/ogg": "ogg", "audio/flac": "flac", "audio/aac": "aac",
+    "video/mp4": "mp4", "video/webm": "webm", "video/quicktime": "mov",
+}
 
 
 def platform_of(url: str) -> str:
@@ -36,7 +55,7 @@ def platform_of(url: str) -> str:
     return "url"
 
 
-def extract_url(url: str) -> tuple[str, list[Document]]:
+def extract_url(url: str, ai=None) -> tuple[str, list[Document]]:
     """Return (content type, documents). Raises rather than returning error text."""
     if urlparse(url).scheme not in ("http", "https"):
         raise ExtractionError("Only http and https URLs are supported")
@@ -46,7 +65,7 @@ def extract_url(url: str) -> tuple[str, list[Document]]:
         "twitter": _twitter,
         "instagram": _instagram,
         "url": _web_page,
-    }[platform](url)
+    }[platform](url, ai)
     if not any(d.text.strip() for d in documents):
         raise ExtractionError("No text could be extracted from this URL")
     return platform, documents
@@ -78,9 +97,14 @@ def _rapidapi(host: str, path: str, params: dict) -> dict:
     return data
 
 
-def _image_text(url: str) -> str | None:
-    """OCR an image that only supplements the main text; failures are not fatal."""
+def _image_text(url: str, ai=None) -> str | None:
+    """Read an image that only supplements the main text; failures are not fatal."""
     try:
+        if ai:
+            with tempfile.NamedTemporaryFile() as tmp:
+                kind = _mime(download(url, tmp, MAX_IMAGE_BYTES))
+                tmp.flush()
+                return ai.read_file(tmp.name, FILES.get(kind, "jpg"), READ_IMAGE)
         buffer = BytesIO()
         download(url, buffer, MAX_IMAGE_BYTES)
         buffer.seek(0)
@@ -90,12 +114,12 @@ def _image_text(url: str) -> str | None:
         return None
 
 
-def _video_text(url: str) -> str | None:
+def _video_text(url: str, ai=None) -> str | None:
     try:
         with tempfile.NamedTemporaryFile(suffix=".mp4") as tmp:
             download(url, tmp, MAX_VIDEO_BYTES, timeout=60)
             tmp.flush()
-            return transcribe(tmp.name)
+            return ai.read_file(tmp.name, "mp4", READ_MEDIA) if ai else transcribe(tmp.name)
     except (ExtractionError, TemporaryError) as e:
         log.info("Skipping video: %s", e)
         return None
@@ -113,18 +137,31 @@ def youtube_id(url: str) -> str | None:
     return candidate if re.fullmatch(r"[A-Za-z0-9_-]{11}", candidate) else None
 
 
-def _youtube(url: str) -> list[Document]:
+def _youtube(url: str, ai=None) -> list[Document]:
     video_id = youtube_id(url)
     if not video_id:
         raise ExtractionError("This is not a link to a YouTube video")
+    if os.getenv("RAPIDAPI_KEY") or not ai:
+        try:
+            return [Document(_transcript(video_id))]
+        except (ExtractionError, TemporaryError) as e:
+            if not ai:
+                raise
+            log.info("Reading the video with AI instead: %s", e)
+    # A clean link, so that a playlist or start time can't change what is read.
+    return [Document(ai.read_youtube(f"https://www.youtube.com/watch?v={video_id}"))]
+
+
+def _transcript(video_id: str) -> str:
     data = _rapidapi("youtube-transcript3.p.rapidapi.com", "/api/transcript", {"videoId": video_id})
     items = data.get("transcript")
-    if not isinstance(items, list):
+    text = " ".join(i["text"] for i in items if isinstance(i, dict) and i.get("text")) if isinstance(items, list) else ""
+    if not text.strip():
         raise ExtractionError("No transcript is available for this video")
-    return [Document(" ".join(i["text"] for i in items if isinstance(i, dict) and i.get("text")))]
+    return text
 
 
-def _twitter(url: str) -> list[Document]:
+def _twitter(url: str, ai=None) -> list[Document]:
     match = re.search(r"/status/(\d+)", urlparse(url).path)
     if not match:
         raise ExtractionError("This is not a link to a post")
@@ -147,12 +184,12 @@ def _twitter(url: str) -> list[Document]:
             documents.append(Document(f"Author: {author}\n\nPost: {text}"))
             for media in (legacy.get("extended_entities") or {}).get("media") or []:
                 if media.get("type") == "photo" and media.get("media_url_https"):
-                    if ocr := _image_text(media["media_url_https"]):
+                    if ocr := _image_text(media["media_url_https"], ai):
                         documents.append(Document(f"Image in post by {author}:\n{ocr}"))
     return documents
 
 
-def _instagram(url: str) -> list[Document]:
+def _instagram(url: str, ai=None) -> list[Document]:
     match = re.search(r"/(?:p|reel|tv)/([^/]+)", urlparse(url).path)
     if not match:
         raise ExtractionError("This is not a link to an Instagram post")
@@ -169,9 +206,9 @@ def _instagram(url: str) -> list[Document]:
     parts = [caption] if caption.strip() else []
     for node in nodes:
         if node.get("is_video") and node.get("video_url"):
-            text = _video_text(node["video_url"])
+            text = _video_text(node["video_url"], ai)
         elif node.get("display_url"):
-            text = _image_text(node["display_url"])
+            text = _image_text(node["display_url"], ai)
         else:
             text = None
         if text:
@@ -182,25 +219,115 @@ def _instagram(url: str) -> list[Document]:
     return [Document(f"Author: @{author}\n\n" + "\n\n".join(parts))]
 
 
-def _web_page(url: str) -> list[Document]:
-    buffer = BytesIO()
-    resp = download(url, buffer, MAX_PAGE_BYTES)
-    mime = resp.headers.get("Content-Type", "text/html").split(";")[0].strip().lower()
+def _mime(response) -> str:
+    return response.headers.get("Content-Type", "text/html").split(";")[0].strip().lower()
+
+
+def _web_page(url: str, ai=None) -> list[Document]:
+    with tempfile.NamedTemporaryFile() as tmp:
+        resp = download(url, tmp, MAX_FILE_BYTES)
+        tmp.flush()
+        mime = _mime(resp)
+        extension = FILES.get(mime)
+        if mime == "application/octet-stream":  # the site doesn't know, but the address may say
+            extension = os.path.splitext(urlparse(resp.url).path)[1].lstrip(".").lower() or None
+        if extension:
+            return extract_file(tmp.name, f"link.{extension}", ai)
+        if os.path.getsize(tmp.name) > MAX_PAGE_BYTES:
+            raise ExtractionError("The page or file is too large")
+        with open(tmp.name, "rb") as f:
+            body = f.read()
     if mime == "text/plain":
-        return [Document(buffer.getvalue().decode(resp.encoding or "utf-8", "replace"))]
+        return [Document(body.decode(resp.encoding or "utf-8", "replace"))]
     if mime not in ("text/html", "application/xhtml+xml"):
         raise ExtractionError(f"Links to {mime} files are not supported; upload the file instead")
 
-    soup = BeautifulSoup(buffer.getvalue(), "html.parser")
+    soup = BeautifulSoup(body, "html.parser")
+    about = _about(soup)
     images = [urljoin(resp.url, img["src"]) for img in soup.find_all("img", src=True)
               if not _is_small(img)]
-    for tag in soup(["script", "style", "noscript", "header", "footer", "nav", "aside"]):
+    for tag in soup(["title", "script", "style", "noscript", "header", "footer", "nav", "aside"]):
         tag.decompose()
-    documents = [Document(" ".join(soup.stripped_strings))]
+    text = " ".join(soup.stripped_strings)
+    # Pages that load their text with scripts, and most video sites, give little more than this.
+    metadata = {"partial": True} if len(text) < SHORT_PAGE and len(text) < len(about) else {}
+    documents = [Document("\n\n".join(part for part in (about, text) if part), metadata)]
     for image in [i for i in images if i.startswith("http")][:MAX_PAGE_IMAGES]:
-        if text := _image_text(image):
-            documents.append(Document(text))
+        if found := _image_text(image):
+            documents.append(Document(found))
     return documents
+
+
+def _about(soup) -> str:
+    """The title and description a page gives to search engines and link previews."""
+    return "\n".join(part for part in _details(soup)[:2] if part)
+
+
+def _details(soup) -> tuple[str, str, str]:
+    def meta(*names):
+        for name in names:
+            tag = soup.find("meta", attrs={"property": name}) or soup.find("meta", attrs={"name": name})
+            if tag and (tag.get("content") or "").strip():
+                return tag["content"].strip()
+        return ""
+
+    title = meta("og:title") or (soup.title.get_text(strip=True) if soup.title else "")
+    return title, meta("og:description", "description"), meta("og:image", "twitter:image")
+
+
+def preview_url(url: str) -> dict:
+    """What to show for a link before it is saved. Quick, and without AI."""
+    platform = platform_of(url)
+    result = {"type": platform, "title": "", "description": "", "image": ""}
+    parts = [p for p in urlparse(url).path.split("/") if p]
+    if platform == "youtube":
+        video_id = youtube_id(url)
+        if not video_id:
+            raise ExtractionError("This is not a link to a YouTube video")
+        clean = f"https://www.youtube.com/watch?v={video_id}"
+        result["image"] = f"https://i.ytimg.com/vi/{video_id}/hqdefault.jpg"
+        with ThreadPoolExecutor(2) as pool:
+            page = pool.submit(_page_details, clean)
+            body = BytesIO()
+            download(f"https://www.youtube.com/oembed?format=json&url={quote(clean, safe='')}", body, MAX_PREVIEW_BYTES, 8)
+            try:
+                info = json.loads(body.getvalue())
+                result["title"] = str(info.get("title") or "")
+                if info.get("author_name"):
+                    result["description"] = f"YouTube video by {info['author_name']}"
+            except (ValueError, AttributeError) as e:
+                raise TemporaryError("YouTube returned an unexpected response") from e
+            try:
+                # Without the real page, YouTube describes itself instead of the video.
+                title, description, _ = page.result()
+                if description and title == result["title"]:
+                    result["description"] = description
+            except (ExtractionError, TemporaryError) as e:
+                log.info("No description for a video: %s", e)
+    elif platform == "twitter":  # these two show visitors nothing without signing in
+        result["title"] = f"X post by @{parts[0]}" if len(parts) > 2 and parts[1] == "status" else "X post"
+    elif platform == "instagram":
+        result["title"] = "Instagram post"
+    else:
+        result["title"], result["description"], image = _page_details(url)
+        result["image"] = urljoin(url, image) if image else ""
+        result["title"] = result["title"] or unquote(parts[-1] if parts else urlparse(url).hostname or "")
+    if not result["image"].startswith("https://"):
+        result["image"] = ""
+    return result
+
+
+def _page_details(url: str) -> tuple[str, str, str]:
+    body = BytesIO()
+    try:
+        download(url, body, MAX_PREVIEW_BYTES, 8)
+    except ExtractionError:
+        if body.tell() < MAX_PREVIEW_BYTES // 2:
+            raise  # not just too long: the start of a page is enough here
+    start = body.getvalue()
+    if b"<html" not in start[:5000].lower() and b"<head" not in start[:5000].lower():
+        return "", "", ""  # a file
+    return _details(BeautifulSoup(start, "lxml"))
 
 
 def _is_small(img) -> bool:

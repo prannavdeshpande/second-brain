@@ -5,9 +5,9 @@ const { HttpError } = require('../utils/http');
 
 // Keep in step with extract.py
 const EXTENSIONS = new Set([
-  'pdf', 'docx', 'txt', 'md',
-  'jpg', 'jpeg', 'png', 'gif', 'bmp', 'tiff', 'webp',
-  'mp3', 'mp4', 'wav', 'm4a', 'flac', 'ogg',
+  'pdf', 'docx', 'pptx', 'xlsx', 'epub', 'eml', 'html', 'htm', 'csv', 'txt', 'md',
+  'jpg', 'jpeg', 'png', 'gif', 'bmp', 'tiff', 'webp', 'heic', 'heif',
+  'mp3', 'mp4', 'wav', 'm4a', 'flac', 'ogg', 'aac', 'mov', 'webm',
 ]);
 
 const extensionOf = (name) => path.extname(name).slice(1).toLowerCase();

@@ -8,6 +8,8 @@ import logging
 import os
 import shutil
 import tempfile
+import threading
+from contextlib import asynccontextmanager
 from typing import Annotated
 
 import uvicorn
@@ -16,15 +18,19 @@ from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, Path, Q
 from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
-from answer import NO_RESULTS, answerer_from_env
+from answer import NO_RESULTS, Answerer
 from errors import ExtractionError, Superseded, TemporaryError
+from gemini import gemini_from_env
 from ingest import Ingestor
 from storage import storage_from_env
 from store import VectorStore
+from url_handler import preview_url
 
 log = logging.getLogger(__name__)
 
 ID = r"^[A-Za-z0-9_-]{1,64}$"
+# Written into the prompt, so only letters, spaces and brackets, as in "Chinese (Traditional)".
+LANGUAGE = r"^[A-Za-z() ,-]{2,60}$"
 PathId = Annotated[str, Path(pattern=ID)]
 
 
@@ -32,23 +38,39 @@ class QueryRequest(BaseModel):
     user_id: str = Field(pattern=ID)
     query: str = Field(min_length=1, max_length=2000)
     exclude_content_ids: list[str] = []
+    language: str | None = Field(default=None, pattern=LANGUAGE)
 
 
-def create_app(store=None, storage=None, answerer=None, api_key=None) -> FastAPI:
+class PreviewRequest(BaseModel):
+    url: str = Field(max_length=2048, pattern=r"^https?://")
+
+
+class SummaryRequest(BaseModel):
+    language: str | None = Field(default=None, pattern=LANGUAGE)
+
+
+def create_app(store=None, storage=None, answerer=None, api_key=None, ai=None) -> FastAPI:
     load_dotenv()
     api_key = api_key or os.getenv("ML_API_KEY")
     if not api_key:
         raise RuntimeError("ML_API_KEY must be set (use the same value as the Express API)")
-    store = store or VectorStore(os.getenv("CHROMA_DIR", "./chroma_db"))
+    ai = ai or (gemini_from_env() if store is None else None)
+    store = store or VectorStore(os.getenv("CHROMA_DIR", "./chroma_db"), ai=ai)
     storage = storage or storage_from_env()
-    answerer = answerer or answerer_from_env()
-    ingestor = Ingestor(store, storage)
+    answerer = answerer or Answerer(ai)
+    ingestor = Ingestor(store, storage, ai)
 
     def authenticate(x_api_key: Annotated[str, Header()] = ""):
         if not hmac.compare_digest(x_api_key.encode(), api_key.encode()):
             raise HTTPException(401, "Invalid API key")
 
-    app = FastAPI(title="Second Brain ML service", version="3.0.0")
+    @asynccontextmanager
+    async def lifespan(app):
+        # In the background: everything else works meanwhile, though old items can be missing from answers.
+        threading.Thread(target=ingestor.catch_up, daemon=True).start()
+        yield
+
+    app = FastAPI(title="Second Brain ML service", version="4.0.0", lifespan=lifespan)
     private = [Depends(authenticate)]
 
     def error(status, code):
@@ -68,10 +90,11 @@ def create_app(store=None, storage=None, answerer=None, api_key=None) -> FastAPI
         generation: Annotated[int, Form(ge=1)],
         url: Annotated[str | None, Form(max_length=2048)] = None,
         file: Annotated[UploadFile | None, File()] = None,
+        language: Annotated[str | None, Form(pattern=LANGUAGE)] = None,
     ):
         if bool(url) == bool(file):
             raise HTTPException(400, "Provide either a file or a URL")
-        target = dict(user_id=user_id, content_id=content_id, generation=generation)
+        target = dict(user_id=user_id, content_id=content_id, generation=generation, language=language)
         if url:
             return ingestor.ingest(**target, url=url)
         with tempfile.NamedTemporaryFile() as tmp:
@@ -99,13 +122,21 @@ def create_app(store=None, storage=None, answerer=None, api_key=None) -> FastAPI
 
         return StreamingResponse(stream(), media_type="application/octet-stream")
 
+    @app.post("/preview", dependencies=private)
+    def preview(request: PreviewRequest):
+        return preview_url(request.url)
+
+    @app.post("/content/{user_id}/{content_id}/summary", dependencies=private)
+    def summarize(user_id: PathId, content_id: PathId, request: SummaryRequest):
+        return {"summary": ingestor.summarize(user_id=user_id, content_id=content_id, language=request.language)}
+
     @app.post("/query", dependencies=private)
     def query(request: QueryRequest):
         excerpts = store.query(request.user_id, request.query, request.exclude_content_ids)
         if not excerpts:
             return {"answer": NO_RESULTS, "sources": []}
         return {
-            "answer": answerer(request.query, excerpts),
+            "answer": answerer(request.query, excerpts, request.language),
             "sources": [
                 {"index": i, "content_id": e["content_id"], "source": e["source"],
                  "page": e.get("page"), "score": e["score"], "snippet": e["text"][:300]}

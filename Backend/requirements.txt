@@ -5,10 +5,13 @@ python-dotenv==1.2.5
 requests==2.34.2
 urllib3==2.8.1
 beautifulsoup4==4.15.0
+lxml==6.2.1
 pillow==13.0.0
 pytesseract==0.3.13
 pypdf==7.4.2
 docx2txt==0.10
+python-pptx==1.0.2
+openpyxl==3.1.5
 boto3==1.45.8
 chromadb==1.5.9
 # chromadb's built-in embedder calls Tokenizer.enable_truncation, which
@@ -17,5 +20,5 @@ tokenizers==0.22.2
 langchain-text-splitters==1.2.0
 google-genai==3.12.0
 
-# Optional, large (pulls in PyTorch). Needed only for audio/video transcription:
+# Optional, large (pulls in PyTorch). Transcribes audio and video when GOOGLE_API_KEY is not set:
 # openai-whisper

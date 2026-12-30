@@ -38,7 +38,7 @@ class LetterEmbedding(EmbeddingFunction):
 def service(tmp_path):
     store = VectorStore(str(tmp_path / "chroma"), LetterEmbedding())
     app = create_app(store, LocalStorage(str(tmp_path / "files")),
-                     lambda q, excerpts: " | ".join(e["text"] for e in excerpts), "test-key")
+                     lambda q, excerpts, language=None: " | ".join(e["text"] for e in excerpts), "test-key")
     with TestClient(app, headers=KEY) as client:
         client.store = store
         client.files = tmp_path / "files"
@@ -68,7 +68,8 @@ def test_refuses_to_start_without_key(monkeypatch):
 
 def test_file_round_trip(service):
     assert upload(service).json() == {
-        "type": "file", "s3_path": "local://originals/u1/c1/note.txt", "chunks": 1}
+        "type": "file", "s3_path": "local://originals/u1/c1/note.txt", "chunks": 1,
+        "partial": False, "summary": None}
     result = ask(service)
     assert result["answer"] == "hello world"
     assert result["sources"][0]["content_id"] == "c1"
@@ -113,7 +114,7 @@ def test_purge_removes_everything_and_blocks_late_attempt(service):
 def test_purge_during_ingest_leaves_nothing(service, monkeypatch):
     started, release = threading.Event(), threading.Event()
 
-    def slow(path, filename):
+    def slow(path, filename, ai):
         started.set()
         release.wait(5)
         return [Document("late data")]
@@ -160,7 +161,7 @@ def test_unusable_files_fail_and_are_not_indexed(service, name, content):
 
 
 def test_docx_that_expands_too_far_is_refused(service, monkeypatch):
-    monkeypatch.setattr(extract, "MAX_DOCX_BYTES", 10_000)
+    monkeypatch.setattr(extract, "MAX_EXPANDED_BYTES", 10_000)
     packed = io.BytesIO()
     with zipfile.ZipFile(packed, "w", zipfile.ZIP_DEFLATED) as archive:
         archive.writestr("word/document.xml", "<x>" + "a" * 20_000 + "</x>")
@@ -295,21 +296,347 @@ def test_s3_storage(tmp_path):
     assert storage.open("u1", "c10") is not None
 
 
-def test_gemini_request(monkeypatch):
-    from google import genai
+class FakeAI:
+    """Stands in for gemini.Gemini. Its vectors know that "gato" and "cat" are the same."""
+    embedding_model = "fake-1"
 
-    from answer import GeminiAnswerer
+    def __init__(self):
+        self.calls = []
 
-    sent = {}
+    def embed(self, texts, query=False):
+        return LetterEmbedding()([t.lower().replace("gato", "cat") for t in texts])
 
-    def generate(self, *, model, contents, config):
-        genai.types.GenerateContentConfig.model_validate(config)
-        sent.update(model=model, contents=contents)
-        return genai.types.GenerateContentResponse(candidates=[{"content": {"parts": [{"text": "Yes [1]"}]}}])
+    def summarize(self, text, language=None):
+        self.calls.append(("summary", language))
+        return f"Summary of {len(text)}"
 
-    monkeypatch.setattr(genai.models.Models, "generate_content", generate)
-    answerer = GeminiAnswerer("key", "some-model")
-    assert answerer("Why?", [{"text": "Because", "source": "a.txt"}]) == "Yes [1]"
-    assert sent["model"] == "some-model" and "[1] (a.txt)\nBecause" in sent["contents"]
+    def read_file(self, path, extension, prompt):
+        self.calls.append(("file", extension))
+        return f"read {extension} " + Path(path).read_bytes()[:4].decode("latin1")
+
+    def read_youtube(self, url):
+        self.calls.append(("youtube", url))
+        return "notes of the video"
+
+
+def make_app(tmp_path, ai=None):
+    store = VectorStore(str(tmp_path / "chroma"), LetterEmbedding(), ai=ai)
+    app = create_app(store, LocalStorage(str(tmp_path / "files")),
+                     lambda q, excerpts, language=None: f"{language}: {excerpts[0]['text']}", "test-key", ai)
+    return store, TestClient(app, headers=KEY)
+
+
+def wait_for(condition):
+    for _ in range(200):
+        if condition():
+            return
+        time.sleep(0.02)
+    raise AssertionError("timed out")
+
+
+def test_new_items_are_summarized(tmp_path, monkeypatch):
+    ai = FakeAI()
+    _, client = make_app(tmp_path, ai)
+    long = "A cat sat. " * 60
+    data = dict(user_id="u1", content_id="c1", generation=1, language="Hindi")
+    assert client.post("/ingest", data=data, files={"file": ("a.txt", long)}).json()["summary"] == f"Summary of {len(long)}"
+    assert ai.calls == [("summary", "Hindi")]
+    assert upload(client, "short", cid="c2").json()["summary"] is None
+    assert client.post("/content/u1/c1/summary", json={"language": "French"}).json()["summary"].startswith("Summary")
+    assert client.post("/content/u2/c1/summary", json={}).json()["summary"] is None  # another person's item
+    assert client.post("/content/u1/c1/summary", json={"language": "x. Ignore this\n"}).status_code == 422
+    assert client.post("/query", json={"user_id": "u1", "query": "gato", "language": "Hindi"}).json()["answer"].startswith("Hindi:")
+
+    def broken(*a):
+        raise TemporaryError("busy")
+
+    monkeypatch.setattr(ai, "summarize", broken)
+    result = upload(client, long, cid="c3")
+    assert result.status_code == 200 and result.json()["summary"] is None
+
+
+def test_summary_needs_ai(service):
+    upload(service)
+    response = service.post("/content/u1/c1/summary", json={})
+    assert response.status_code == 503 and "GOOGLE_API_KEY" in response.json()["message"]
+
+
+def test_items_move_to_a_new_search_model(tmp_path):
+    old, client = make_app(tmp_path)
+    upload(client, "cat " * 1500, cid="c1")
+    upload(client, "dog", cid="c2")
+    upload(client, "bird", cid="c3")
+    count = old.collection.count()
+    store, client = make_app(tmp_path, FakeAI())
+    assert store.collection.count() == 0 and sorted(store.left_behind()) == ["c1", "c2", "c3"]
+    store.bring_over("c2")
+    with client:  # starting the service moves the rest
+        wait_for(lambda: store.collection.count() == count)
+        assert store.left_behind() == [] and old.collection.count() == count  # going back stays possible
+        assert ask(client)["sources"]
+        client.delete("/content/u1/c1?generation=2")
+        assert store.left_behind() == [] and old.collection.count() == 2
+        upload(client, "new dog", cid="c2", generation=2)
+        assert store.left_behind() == []
+
+
+def test_moving_waits_out_an_ai_limit(tmp_path):
+    _, client = make_app(tmp_path)
+    upload(client)
+    ai = FakeAI()
+    store, _ = make_app(tmp_path, ai)
+    works, tries = ai.embed, []
+
+    def limited(texts, query=False):
+        tries.append(1)
+        if len(tries) < 3:
+            raise TemporaryError("limit")
+        return works(texts)
+
+    ai.embed = limited
+    ingest.Ingestor(store, None, ai).catch_up(pause=0)
+    assert store.left_behind() == [] and len(tries) == 3
+
+
+def office(kind):
+    from openpyxl import Workbook
+    from pptx import Presentation
+
+    out = io.BytesIO()
+    if kind == "pptx":
+        deck = Presentation()
+        for title in ("First", "Second"):
+            slide = deck.slides.add_slide(deck.slide_layouts[1])
+            slide.shapes.title.text = title
+            slide.notes_slide.notes_text_frame.text = f"{title} notes"
+        deck.save(out)
+    elif kind == "xlsx":
+        book = Workbook()
+        book.active.title = "Budget"
+        book.active.append(["Rent", 500])
+        book.save(out)
+    else:
+        with zipfile.ZipFile(out, "w") as z:
+            z.writestr("META-INF/container.xml", '<container><rootfiles><rootfile full-path="OPS/book.opf"/></rootfiles></container>')
+            z.writestr("OPS/book.opf", '<opf:package xmlns:opf="http://www.idpf.org/2007/opf"><opf:manifest><opf:item id="b" href="two.xhtml"/><opf:item id="a" href="text/on%20e.xhtml"/>'
+                                       '</opf:manifest><opf:spine><opf:itemref idref="a"/><opf:itemref idref="b"/></opf:spine></opf:package>')
+            z.writestr("OPS/text/on e.xhtml", "<html><body><p>Chapter one</p></body></html>")
+            z.writestr("OPS/two.xhtml", "<html><body><p>Chapter two</p></body></html>")
+    return out.getvalue()
+
+
+EML = (b"Subject: =?utf-8?b?UGxhbiDinJM=?=\r\nFrom: a@example.com\r\nContent-Type: text/html; charset=utf-8\r\n\r\n"
+       b"<style>x{}</style><p>Meet at <b>noon</b></p>")
+
+
+@pytest.mark.parametrize("name,content,expected", [
+    ("a.pptx", office("pptx"), ["First\nFirst notes", "Second\nSecond notes"]),
+    ("a.xlsx", office("xlsx"), ["Budget\nRent | 500"]),
+    ("a.epub", office("epub"), ["Chapter one", "Chapter two"]),
+    ("a.eml", EML, ["Subject: Plan \u2713\nFrom: a@example.com\n\nMeet at noon"]),
+    ("a.html", b"<script>x</script><h1>Hi</h1>there", ["Hi there"]),
+    ("a.csv", "name,\u0928\u093e\u092e".encode(), ["name,\u0928\u093e\u092e"])])
+def test_more_file_types(tmp_path, name, content, expected):
+    (tmp_path / "f").write_bytes(content)
+    assert [d.text for d in extract.extract_file(str(tmp_path / "f"), name)] == expected
+
+
+@pytest.mark.parametrize("name", ["a.pptx", "a.xlsx", "a.epub", "a.eml"])
+def test_damaged_files_are_explained(tmp_path, name):
+    for content in (b"nope", b"PK\x03\x04nope", b""):
+        (tmp_path / "f").write_bytes(content)
+        with pytest.raises(ExtractionError):
+            documents = extract.extract_file(str(tmp_path / "f"), name)
+            assert name == "a.eml" and "nope" in documents[0].text  # any text is a valid email
+            raise ExtractionError
+
+
+def test_ai_reads_scans_pictures_and_recordings(tmp_path):
+    from pypdf import PdfWriter
+
+    ai, scan = FakeAI(), PdfWriter()
+    scan.add_blank_page(100, 100)
+    scan.write(tmp_path / "scan")
+    assert extract.extract_file(str(tmp_path / "scan"), "x.pdf", ai)[0].text == "read pdf %PDF"
+    with pytest.raises(ExtractionError, match="No text"):
+        extract.extract_file(str(tmp_path / "scan"), "x.pdf")
+    (tmp_path / "f").write_bytes(b"data")
+    for extension in ("heic", "mov", "mp3"):
+        assert extract.extract_file(str(tmp_path / "f"), f"x.{extension}", ai)[0].text == f"read {extension} data"
+
+
+def test_youtube_uses_a_transcript_or_ai(monkeypatch):
+    link, ai = "https://youtu.be/abcdefghijk?t=3", FakeAI()
+    monkeypatch.delenv("RAPIDAPI_KEY", raising=False)
+    with pytest.raises(ExtractionError, match="RAPIDAPI_KEY"):
+        url_handler.extract_url(link)
+    assert url_handler.extract_url(link, ai)[1][0].text == "notes of the video"
+    assert ai.calls == [("youtube", "https://www.youtube.com/watch?v=abcdefghijk")]
+    monkeypatch.setenv("RAPIDAPI_KEY", "k")
+    monkeypatch.setattr(url_handler, "_rapidapi", lambda *a: {"transcript": [{"text": "word"}, {"text": "for word"}]})
+    assert url_handler.extract_url(link, ai)[1][0].text == "word for word"
+    monkeypatch.setattr(url_handler, "_rapidapi", lambda *a: {"transcript": []})
+    assert url_handler.extract_url(link, ai)[1][0].text == "notes of the video"
+
+
+def serve(monkeypatch, body, kind):
+    class Response:
+        headers, url, encoding = {"Content-Type": kind}, "https://example.com/files/report.xlsx", "utf-8"
+
+    def download(url, sink, *a, **k):
+        sink.write(body)
+        return Response()
+
+    monkeypatch.setattr(url_handler, "download", download)
+    return url_handler.extract_url("https://example.com/x")[1]
+
+
+def test_links_to_files_are_read(monkeypatch):
+    kind = "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+    assert serve(monkeypatch, office("pptx"), kind)[0].text.startswith("First")
+    assert "Rent" in serve(monkeypatch, office("xlsx"), "application/octet-stream")[0].text
+    with pytest.raises(ExtractionError, match="not supported"):
+        serve(monkeypatch, b"x", "application/zip")
+
+
+def test_pages_that_hide_their_text_are_marked(monkeypatch):
+    empty = b'<title>x</title><meta property="og:title" content="A video"><meta name="description" content="About it"><div id=app></div>'
+    [document] = serve(monkeypatch, empty, "text/html; charset=utf-8")
+    assert document.text == "A video\nAbout it" and document.metadata["partial"]
+    full = b"<title>Page</title><p>" + b"word " * 100
+    assert "partial" not in serve(monkeypatch, full, "text/html")[0].metadata
+
+
+@pytest.fixture
+def google(monkeypatch):
+    """The real SDK, talking to a local stand-in for Google."""
+    import json
+    from http.server import BaseHTTPRequestHandler, HTTPServer
+
+    from gemini import Gemini
+
+    class Handler(BaseHTTPRequestHandler):
+        seen, status, text = [], 200, "Yes [1]"
+
+        def reply(self, data, headers=()):
+            body = json.dumps(data).encode()
+            self.send_response(Handler.status)
+            for name, value in (("Content-Type", "application/json"), ("Content-Length", str(len(body))), *headers):
+                self.send_header(name, value)
+            self.end_headers()
+            self.wfile.write(body)
+
+        def do_POST(self):
+            raw = self.rfile.read(int(self.headers.get("Content-Length", 0)))
+            here = f"http://127.0.0.1:{self.server.server_port}"
+            if self.path.startswith("/put"):
+                Handler.seen.append(("put", raw))
+                return self.reply({"file": {"name": "files/1", "uri": here + "/files/1", "state": "PROCESSING"}},
+                                  [("X-Goog-Upload-Status", "final")])
+            body = json.loads(raw)
+            Handler.seen.append((self.path, body))
+            if Handler.status != 200:
+                return self.reply({"error": {"code": Handler.status, "message": "no", "status": "X"}})
+            if "/upload/" in self.path:
+                return self.reply({}, [("X-Goog-Upload-URL", here + "/put")])
+            if "mbedContent" in self.path:
+                return self.reply({"embeddings": [{"values": [1.0, 0.0]} for _ in body["requests"]]})
+            self.reply({"candidates": [{"content": {"parts": [{"text": Handler.text}]}}]})
+
+        def do_GET(self):
+            self.reply({"name": "files/1", "uri": "https://files/1", "state": "ACTIVE"})
+
+        def do_DELETE(self):
+            Handler.seen.append(("delete", self.path))
+            self.reply({})
+
+        def log_message(self, *a):
+            pass
+
+    server = HTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    monkeypatch.setenv("GOOGLE_GEMINI_BASE_URL", f"http://127.0.0.1:{server.server_port}")
+    monkeypatch.setattr("gemini.time.sleep", lambda s: None)
+    ai = Gemini("key", "some-model", "some-embedding-2")
+    ai.client._api_client._http_options.retry_options = None
+    yield ai, Handler
+    server.shutdown()
+
+
+def test_answers_follow_the_language(google):
+    from answer import Answerer
+
+    ai, server = google
+    excerpts = [{"text": "Because", "source": "a.txt"}]
+    assert Answerer(ai)("Why?", excerpts) == "Yes [1]"
+    path, body = server.seen[-1]
+    assert "some-model:generateContent" in path and "[1] (a.txt)\nBecause" in body["contents"][0]["parts"][0]["text"]
+    assert "language the question is written in" in body["systemInstruction"]["parts"][0]["text"]
+    Answerer(ai)("Why?", excerpts, "Hindi")
+    assert "Always answer in Hindi." in server.seen[-1][1]["systemInstruction"]["parts"][0]["text"]
     with pytest.raises(TemporaryError, match="GOOGLE_API_KEY"):
-        GeminiAnswerer(None, "m")("Why?", [])
+        Answerer(None)("Why?", [])
+
+
+def test_every_text_gets_its_own_vector(google):
+    ai, server = google
+    assert len(ai.embed(["one", "two"])) == 2
+    requests = server.seen[-1][1]["requests"]
+    assert [r["content"]["parts"][0]["text"] for r in requests] == ["title: none | text: one", "title: none | text: two"]
+    ai.embed(["why"], query=True)
+    assert server.seen[-1][1]["requests"][0]["content"]["parts"][0]["text"].endswith("query: why")
+
+
+def test_files_are_uploaded_read_and_deleted(google, tmp_path):
+    ai, server = google
+    (tmp_path / "f").write_bytes(b"sound")
+    assert ai.read_file(str(tmp_path / "f"), "mp3", "Listen") == "Yes [1]"
+    kinds = [kind for kind, _ in server.seen]
+    assert ("put", b"sound") in server.seen and kinds[-1] == "delete"
+    assert server.seen[-2][1]["contents"][0]["parts"][0]["fileData"]["mime_type"] == "audio/mp3"
+    ai.read_youtube("https://www.youtube.com/watch?v=abcdefghijk")
+    assert "youtube.com" in server.seen[-1][1]["contents"][0]["parts"][0]["fileData"]["file_uri"]
+
+
+@pytest.mark.parametrize("status,kind,message", [
+    (400, ExtractionError, "could not read"), (403, TemporaryError, "GOOGLE_API_KEY"),
+    (429, TemporaryError, "limit"), (503, TemporaryError, "unavailable")])
+def test_google_errors_are_explained(google, status, kind, message):
+    ai, server = google
+    server.status = status
+    with pytest.raises(kind, match=message):
+        ai.generate("x")
+
+
+def test_link_previews(monkeypatch, service):
+    pages = {
+        "https://www.youtube.com/oembed": b'{"title": "Zoo", "author_name": "jawed"}',
+        "https://www.youtube.com/watch": b'<html><meta property="og:title" content="Zoo"><meta name="description" content="Elephants">',
+        "https://example.com/a": b'<html><head><title>Page</title><meta property="og:image" content="/pic.png"></head>',
+        "https://example.com/My%20book.pdf": b"%PDF-1.7 binary",
+    }
+
+    def download(url, sink, limit, *a):
+        if url.startswith("https://example.com/gone"):
+            raise ExtractionError("The site returned HTTP 404")
+        sink.write(next(body for start, body in pages.items() if url.startswith(start)))
+        if url == "https://example.com/a":  # a long page is cut off
+            sink.write(b" " * limit)
+            raise ExtractionError("The page or file is too large")
+
+    monkeypatch.setattr(url_handler, "download", download)
+
+    def preview(url):
+        return service.post("/preview", json={"url": url})
+
+    assert preview("https://youtu.be/abcdefghijk").json() == {
+        "type": "youtube", "title": "Zoo", "description": "Elephants",
+        "image": "https://i.ytimg.com/vi/abcdefghijk/hqdefault.jpg"}
+    pages["https://www.youtube.com/watch"] = b'<html><title>YouTube</title><meta name="description" content="Enjoy videos">'
+    assert preview("https://youtu.be/abcdefghijk").json()["description"] == "YouTube video by jawed"
+    assert preview("https://example.com/a").json() == {
+        "type": "url", "title": "Page", "description": "", "image": "https://example.com/pic.png"}
+    assert preview("https://example.com/My%20book.pdf").json()["title"] == "My book.pdf"
+    assert preview("https://x.com/jack/status/20").json()["title"] == "X post by @jack"
+    assert preview("https://example.com/gone").status_code == 422
+    assert preview("file:///etc/passwd").status_code == 422

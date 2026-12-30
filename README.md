@@ -206,7 +206,7 @@ See [Backend/README.md](./Backend/README.md#setup). In short: copy `Backend/.env
 |---|---|
 | Frontend | React 18, Vite, React Router, Radix UI, Tailwind CSS |
 | Backend | Node.js, Express, Passport.js (Google + GitHub OAuth), JWT |
-| ML Service | Python, FastAPI, Gemini, MiniLM embeddings, Chroma vector DB |
+| ML Service | Python, FastAPI, Gemini (answers, summaries, multilingual embeddings), Chroma vector DB |
 | Database | MongoDB (metadata + activity), Chroma (vector embeddings) |
 | Storage | AWS S3 (original files) |
 | Billing | Stripe (subscriptions, portal, webhooks) |

@@ -26,6 +26,8 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import { SavedLink } from "@/components/LinkPreview";
+import { AiSummary } from "@/components/AiSummary";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
@@ -204,6 +206,10 @@ export const ContentDetailDrawer: React.FC<ContentDetailDrawerProps> = ({
               </div>
             </div>
           )}
+
+          {item.contentType !== "file" && <SavedLink key={item._id} source={item.source} />}
+
+          {isOwner && item.status === "ready" && <AiSummary key={item._id} item={item} />}
 
           {/* Description */}
           {item.description && (

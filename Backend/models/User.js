@@ -8,6 +8,8 @@ const UserSchema = new mongoose.Schema({
   avatar: { type: String },
   googleId: { type: String, unique: true, sparse: true },
   githubId: { type: String, unique: true, sparse: true },
+  // Language code for answers and summaries. Unset: that of the question, or of the item.
+  language: { type: String },
   // Included in tokens; raising it signs the user out everywhere.
   tokenVersion: { type: Number, default: 0 },
 }, {
