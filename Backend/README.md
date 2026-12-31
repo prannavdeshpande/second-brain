@@ -82,6 +82,8 @@ The ML service must run as **one process**. The API and workers can run as sever
 
 ## Setup
 
+The [main README](../README.md) starts everything with one Docker command. It needs only step 2 from here.
+
 | Needs | Version | For |
 |---|---|---|
 | Node.js | 20.19 or newer | API and worker |

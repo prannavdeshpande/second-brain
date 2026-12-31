@@ -1,0 +1,12 @@
+# Secrets are given to the containers when they start, never stored in an image.
+.env
+.env.*
+node_modules
+.venv
+venv
+chroma_db
+local_storage
+**/__pycache__
+.pytest_cache
+tests
+*.md
