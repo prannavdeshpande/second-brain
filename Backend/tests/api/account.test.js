@@ -99,7 +99,8 @@ test('provider accounts are matched safely', async () => {
 });
 
 test('OAuth requires the state set in the same browser', async () => {
-  await request.get('/api/auth/github').expect(503);
+  assert.equal((await request.get('/api/auth/github').expect(302)).headers.location, 'http://client.test/login?error=not_configured');
+  assert.deepEqual((await request.get('/api/auth/providers').expect(200)).body.data, { google: true, github: false });
   const begin = await request.get('/api/auth/google').expect(302);
   const target = new URL(begin.headers.location);
   assert.equal(target.searchParams.get('redirect_uri'), 'http://localhost:5001/api/auth/google/callback');

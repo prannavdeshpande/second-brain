@@ -7,6 +7,7 @@ const ml = require('../services/mlService');
 const uploads = require('../services/uploads');
 const { enqueue } = require('../services/queue');
 const { forgetItems } = require('./notebookController');
+const { readText } = require('../services/noteText');
 const { hasRoom } = require('../services/plans');
 const { languageName } = require('../utils/language');
 const { HttpError, str, bool, id, tags, paging } = require('../utils/http');
@@ -23,9 +24,9 @@ const canRetry = (c) => ['failed', 'cancelled'].includes(c.status) && (c.content
 
 /** What the API exposes. Sharing details and processing state are for the owner only. */
 function view(content, userId) {
-  const { _id, title, description, contentType, source, fileType, size, createdAt, updatedAt, isPublic } = content;
+  const { _id, title, description, contentType, source, fileType, size, image, createdAt, updatedAt, isPublic } = content;
   const shared = {
-    _id, title, description, tags: content.tags, contentType, source, fileType, size, isPublic, createdAt, updatedAt,
+    _id, title, description, tags: content.tags, contentType, source, fileType, size, image, isPublic, createdAt, updatedAt,
   };
   const owner = content.user; // null if the account has just been deleted
   if (String(owner?._id || owner) !== String(userId)) {
@@ -217,6 +218,12 @@ exports.retryContent = async (req, res) => {
   if (!updated) throw new HttpError(409, 'This content has just changed. Try again.');
   await enqueue(content._id);
   res.json({ success: true, data: view(updated, req.user._id) });
+};
+
+/** The text of an item, for reading it in the app. For everyone who can see the item. */
+exports.readContent = async (req, res) => {
+  const { text, truncated } = await readText(await findVisible(req));
+  res.json({ success: true, data: { text, truncated } });
 };
 
 exports.downloadContent = async (req, res) => {

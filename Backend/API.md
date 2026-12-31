@@ -82,6 +82,7 @@ Any authenticated endpoint can return 401 and 500, so the sections below leave t
 |---|---|
 | [`POST /api/auth/register`](#register-and-log-in) | No |
 | [`POST /api/auth/login`](#register-and-log-in) | No |
+| [`GET /api/auth/providers`](#google-and-github) | No |
 | [`GET /api/auth/google`](#google-and-github) | No, browser navigation |
 | [`GET /api/auth/google/callback`](#google-and-github) | No, called by Google |
 | [`GET /api/auth/github`](#google-and-github) | No, browser navigation |
@@ -137,7 +138,8 @@ Neither returns the user: call `GET /api/auth/me` next.
 | `/auth/callback#token=<jwt>` | Signed in |
 | `/login?error=<code>` | Failed |
 
-If the provider isn't configured, step 1 shows a JSON `503` page instead of redirecting.
+`GET /api/auth/providers` → `{ "success": true, "data": { "google": true, "github": false } }` says which are set up, so
+show only those buttons. Starting one that isn't goes to `/login?error=not_configured`.
 
 **`/auth/callback` must:**
 
@@ -157,6 +159,7 @@ logs and `Referer` headers. Don't move it to a query parameter.
 | Code | Suggested text |
 |---|---|
 | `account_exists` | This email already has an account. Sign in the way you did before. |
+| `not_configured` | This way to sign in isn't set up on the server. |
 | `email_unverified` | Your provider didn't give us a verified email address. |
 | `login_expired` | The sign-in took too long or was started in another browser. Try again. |
 | `login_failed` | Sign-in failed or was cancelled. Try again. |
@@ -210,6 +213,7 @@ Errors: `400` new password invalid, `403` current password wrong, `429`.
 | [`POST /api/content/:id/cancel`](#cancel-and-retry) | Owner |
 | [`POST /api/content/:id/retry`](#cancel-and-retry) | Owner |
 | [`POST /api/content/preview`](#link-preview) | Any signed-in user |
+| [`GET /api/content/:id/text`](#read-in-the-app) | Everyone who can see the item |
 | [`POST /api/content/:id/summary`](#ai-summary) | Owner |
 | [`GET /api/content/:id/share`](#sharing-and-public-content) | Owner |
 | [`POST /api/content/:id/share`](#sharing-and-public-content) | Owner |
@@ -259,11 +263,19 @@ An item **you own**:
 | `status` | See [Background processing](#background-processing) |
 | `error` | Only present after a failed attempt |
 | `aiSummary` | Missing if there is none. See [AI summary](#ai-summary) |
+| `image` | A web page's own preview picture, if it has one. Also in other people's items |
 | `isPartial` | The link gave only a title and description |
 | `isFavorite` | The owner's own favorite. You can't favorite other people's items |
 | `folder` | A folder `_id`, or `null` |
 | `sharedWith` | User ids. Emails are in `GET /api/content/:id/share` |
 | `owner` | Can be missing if that account has just been deleted |
+
+### Read in the app
+
+`GET /api/content/:id/text` → `{ "success": true, "data": { "text": "...", "truncated": false } }`
+
+The text of any item, at most 1 MB: of a page, an office file, an ebook, or what AI read in a video or picture.
+Errors: `404`, `409` not processed yet, `503`.
 
 ### Link preview
 

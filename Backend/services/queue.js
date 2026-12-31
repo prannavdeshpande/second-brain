@@ -112,6 +112,7 @@ async function ingest(job, content) {
     const { modifiedCount } = await Content.updateOne(current(attempt), {
       $set: {
         status: 'ready', contentType: result.type, isPartial: Boolean(result.partial),
+        ...(result.image && { image: result.image }),
         ...(result.summary && { aiSummary: result.summary }),
         ...(result.s3_path && { s3Path: result.s3_path }),
       },

@@ -1,12 +1,14 @@
 import React, { useState } from "react";
-import { ExternalLink, Loader2, Play } from "lucide-react";
+import { Link } from "react-router-dom";
+import { Loader2, Play } from "lucide-react";
 import { ContentTypeIcon } from "@/components/common/ContentTypeIcon";
 import { useLinkPreview, type useLinkAutofill } from "@/hooks/useLinkPreview";
 import { detectUrlPlatform, safeHttpUrl, youtubeId } from "@/lib/format";
+import type { ContentItem } from "@/types/api";
 
 const NAMES: Record<string, string> = { youtube: "YouTube video", twitter: "X post", instagram: "Instagram post" };
 
-const Picture: React.FC<{ src: string; className: string }> = ({ src, className }) => {
+export const Picture: React.FC<{ src: string; className: string }> = ({ src, className }) => {
   const [broken, setBroken] = useState(false);
   if (broken) return null;
   return <img src={src} alt="" loading="lazy" referrerPolicy="no-referrer" className={className} onError={() => setBroken(true)} />;
@@ -39,10 +41,10 @@ export const PastedLink: React.FC<{ details: ReturnType<typeof useLinkAutofill> 
   );
 };
 
-/** On a saved item: plays a YouTube video, or shows a card for any other link. */
-export const SavedLink: React.FC<{ source: string }> = ({ source }) => {
+/** On a saved item: plays a YouTube video, or shows a card that opens the link inside the app. */
+export const SavedLink: React.FC<{ item: ContentItem }> = ({ item }) => {
   const [playing, setPlaying] = useState(false);
-  const link = safeHttpUrl(source);
+  const link = safeHttpUrl(item.source);
   const video = link ? youtubeId(link) : null;
   const { data } = useLinkPreview(video ? null : link);
   if (!link) return null;
@@ -71,22 +73,17 @@ export const SavedLink: React.FC<{ source: string }> = ({ source }) => {
       </div>
     );
   }
-  if (!data?.title) return null;
+  const image = item.image || data?.image;
   return (
-    <a
-      href={link}
-      target="_blank"
-      rel="noopener noreferrer"
-      className="block overflow-hidden rounded-lg border border-border transition-colors hover:bg-muted/40"
-    >
-      {data.image && <Picture src={data.image} className="max-h-48 w-full object-cover" />}
+    <Link to={`/view/${item._id}`} className="block overflow-hidden rounded-lg border border-border transition-colors hover:bg-muted/40">
+      {image && <Picture src={image} className="max-h-48 w-full object-cover" />}
       <div className="space-y-1 p-3">
-        <p dir="auto" className="line-clamp-2 text-sm font-medium">{data.title}</p>
-        {data.description && <p dir="auto" className="line-clamp-2 text-xs text-muted-foreground">{data.description}</p>}
-        <p className="flex items-center gap-1 text-xs text-muted-foreground">
-          <ExternalLink className="h-3 w-3" /> {new URL(link).hostname}
+        <p dir="auto" className="line-clamp-2 text-sm font-medium">{data?.title || item.title}</p>
+        {data?.description && <p dir="auto" className="line-clamp-2 text-xs text-muted-foreground">{data.description}</p>}
+        <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+          <ContentTypeIcon contentType={item.contentType} className="h-3 w-3" /> {new URL(link).hostname}
         </p>
       </div>
-    </a>
+    </Link>
   );
 };
