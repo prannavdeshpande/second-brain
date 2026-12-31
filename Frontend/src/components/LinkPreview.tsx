@@ -16,7 +16,7 @@ export const Picture: React.FC<{ src: string; className: string }> = ({ src, cla
 
 /** Under the address field: what was pasted, and what will be saved. */
 export const PastedLink: React.FC<{ details: ReturnType<typeof useLinkAutofill> }> = ({ details }) => {
-  const { link, preview, loading, failed } = details;
+  const { link, preview, loading, problem } = details;
   if (!link) {
     return (
       <p className="text-xs text-muted-foreground">
@@ -34,7 +34,7 @@ export const PastedLink: React.FC<{ details: ReturnType<typeof useLinkAutofill> 
           {NAMES[kind] ?? "Web page or file"}
         </p>
         {loading && <p className="flex items-center gap-1.5"><Loader2 className="h-3.5 w-3.5 animate-spin" /> Getting the title…</p>}
-        {failed && <p>The title could not be read from this site. You can type one and still save the link.</p>}
+        {problem && <p>{problem}. You can also type a title yourself and save the link as it is.</p>}
         {preview?.title && <p dir="auto" className="line-clamp-2 text-sm font-medium text-foreground">{preview.title}</p>}
       </div>
     </div>

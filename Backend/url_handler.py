@@ -22,6 +22,7 @@ MAX_PREVIEW_BYTES = 2 * 1024 * 1024
 MAX_PAGE_BYTES = 10 * 1024 * 1024
 MAX_IMAGE_BYTES = 10 * 1024 * 1024
 MAX_VIDEO_BYTES = 200 * 1024 * 1024
+MAX_CHAT_BYTES = 30 * 1024 * 1024
 MAX_PAGE_IMAGES = 5
 MAX_FILE_BYTES = 50 * 1024 * 1024
 SHORT_PAGE = 300  # characters
@@ -223,7 +224,56 @@ def _mime(response) -> str:
     return response.headers.get("Content-Type", "text/html").split(";")[0].strip().lower()
 
 
+def chat_id(url: str) -> str | None:
+    """The id in a link to a shared ChatGPT chat. Raises for a link that only its owner can open."""
+    parts = urlparse(url)
+    if (parts.hostname or "").lower().removeprefix("www.") not in ("chatgpt.com", "chat.openai.com"):
+        return None
+    path = [p for p in parts.path.split("/") if p]
+    if "c" in path[:-1]:
+        raise ExtractionError("This is the private address of a ChatGPT chat, which only you can open. "
+                              "In ChatGPT choose Share, copy that link and save it instead")
+    return path[-1] if len(path) > 1 and path[0] == "share" and re.fullmatch(r"[\w-]{20,64}", path[-1]) else None
+
+
+def _shared_chat(shared: str, timeout: int = 15) -> tuple[str, list[tuple[str, str]]]:
+    """Title and messages of a shared ChatGPT chat.
+
+    The page itself is empty until a browser runs its scripts, so this reads the public
+    data they load. That is not a documented API and may change.
+    """
+    body = BytesIO()
+    try:
+        download(f"https://chatgpt.com/backend-api/share/{shared}", body, MAX_CHAT_BYTES, timeout)
+    except ExtractionError as e:
+        raise ExtractionError("This shared chat can't be opened. The link may have been deleted") from e
+    try:
+        data = json.loads(body.getvalue())
+        messages = []
+        for node in data["linear_conversation"]:
+            message = node.get("message") or {}
+            role, content = (message.get("author") or {}).get("role"), message.get("content") or {}
+            if (role not in ("user", "assistant") or message.get("recipient") != "all"
+                    or content.get("content_type") not in ("text", "multimodal_text")
+                    or (message.get("metadata") or {}).get("is_visually_hidden_from_conversation")
+                    or message.get("channel") not in (None, "final")):
+                continue  # system messages, searches, thinking and other steps that a reader doesn't see
+            text = "\n\n".join(p if isinstance(p, str) else "(a picture or file)" for p in content.get("parts") or [])
+            text = re.sub("\ue200.*?\ue201", "", text, flags=re.S).strip()  # marks for buttons and sources
+            if text:
+                messages.append((role, text))
+        return str(data.get("title") or "ChatGPT chat"), messages
+    except (ValueError, KeyError, TypeError, AttributeError) as e:
+        raise ExtractionError("This shared chat could not be read") from e
+
+
 def _web_page(url: str, ai=None) -> list[Document]:
+    if shared := chat_id(url):
+        title, messages = _shared_chat(shared)
+        if not messages:
+            raise ExtractionError("No messages were found in this shared chat")
+        names = {"user": "You", "assistant": "ChatGPT"}
+        return [Document("\n\n".join([f"# {title}", *(f"**{names[role]}:**\n\n{text}" for role, text in messages)]))]
     with tempfile.NamedTemporaryFile() as tmp:
         resp = download(url, tmp, MAX_FILE_BYTES)
         tmp.flush()
@@ -311,6 +361,10 @@ def preview_url(url: str) -> dict:
         result["title"] = f"X post by @{parts[0]}" if len(parts) > 2 and parts[1] == "status" else "X post"
     elif platform == "instagram":
         result["title"] = "Instagram post"
+    elif shared := chat_id(url):
+        result["title"], messages = _shared_chat(shared, 8)
+        questions = sum(role == "user" for role, _ in messages)
+        result["description"] = f"ChatGPT chat with {questions} question{'' if questions == 1 else 's'}"
     else:
         result["title"], result["description"], image = _page_details(url)
         result["image"] = urljoin(url, image) if image else ""

@@ -750,3 +750,47 @@ def test_question_about_one_item_reads_all_of_it(service):
     sources = ask(service, content_id="c1")["sources"]
     assert len(sources) > 5 and {s["content_id"] for s in sources} == {"c1"}
     assert ask(service, user="u2", content_id="c1")["sources"] == []
+
+
+def test_shared_chatgpt_chats(monkeypatch, service):
+    import json
+
+    def node(role, *parts, kind="text", recipient="all", channel=None, hidden=None):
+        return {"id": "x", "message": {"author": {"role": role}, "recipient": recipient, "channel": channel,
+                                       "content": {"content_type": kind, "parts": list(parts)},
+                                       "metadata": {"is_visually_hidden_from_conversation": hidden}}}
+
+    chat = {"title": "Pods", "linear_conversation": [
+        {"id": "root", "children": []},
+        node("system", "secret setup", hidden=True), node("user", "What is a pod?", hidden=False),
+        node("assistant", "searching", recipient="web.run"), node("assistant", kind="thoughts"), node("tool", "result"),
+        node("assistant", "Let me look", channel="commentary"), node("assistant", "draft", channel="final", hidden=True),
+        node("assistant", "A **group**\ue200cite\ue202turn0search1\ue201 of containers.", channel="final"),
+        node("user", {"content_type": "image_asset_pointer"}, "And this?", kind="multimodal_text")]}
+    asked = []
+
+    def download(url, sink, limit, *a):
+        asked.append(url)
+        if "gone" in url:
+            raise ExtractionError("The site returned HTTP 404")
+        sink.write(json.dumps(chat).encode() if "broken" not in url else b"<html>")
+
+    monkeypatch.setattr(url_handler, "download", download)
+    key = "6b350178-34c8-83ec-98d1-51d12fb26ab2"
+    link = f"https://chatgpt.com/share/{key}?utm=1"
+    kind, [document] = url_handler.extract_url(link)
+    assert kind == "url" and asked == [f"https://chatgpt.com/backend-api/share/{key}"]
+    assert document.text == ("# Pods\n\n**You:**\n\nWhat is a pod?\n\n**ChatGPT:**\n\nA **group** of containers."
+                             "\n\n**You:**\n\n(a picture or file)\n\nAnd this?")
+    preview = service.post("/preview", json={"url": link}).json()
+    assert (preview["title"], preview["description"]) == ("Pods", "ChatGPT chat with 2 questions")
+    for private in ("https://chatgpt.com/c/" + key, f"https://chatgpt.com/g/g-abc/c/{key}"):
+        response = service.post("/preview", json={"url": private})
+        assert response.status_code == 422 and "choose Share" in response.json()["message"]
+    for bad, message in (("gone" * 8, "deleted"), ("broken" * 5, "could not be read")):
+        with pytest.raises(ExtractionError, match=message):
+            url_handler.extract_url(f"https://chat.openai.com/share/{bad}")
+    chat["linear_conversation"] = []
+    with pytest.raises(ExtractionError, match="No messages"):
+        url_handler.extract_url(link)
+    assert url_handler.chat_id("https://chatgpt.com/") is None and url_handler.chat_id("https://a.com/share/" + key) is None
