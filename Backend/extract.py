@@ -2,6 +2,7 @@
 import email
 import email.policy
 import posixpath
+import re
 import threading
 import zipfile
 from contextlib import contextmanager
@@ -10,7 +11,7 @@ from urllib.parse import unquote
 
 import docx2txt
 import pytesseract
-from bs4 import BeautifulSoup
+from bs4 import BeautifulSoup, NavigableString
 from openpyxl import load_workbook
 from PIL import Image
 from pptx import Presentation
@@ -141,9 +142,10 @@ def _xlsx(path: str) -> list[Document]:
             for sheet in workbook.worksheets:
                 rows = [sheet.title]
                 for row in sheet.iter_rows(values_only=True):
-                    cells = [str(value) for value in row if value is not None]
-                    if cells:
-                        rows.append(" | ".join(cells))
+                    # Empty cells stay, so that columns still line up.
+                    line = " | ".join("" if value is None else str(value) for value in row).rstrip(" |")
+                    if line:
+                        rows.append(line)
                         size += len(rows[-1])
                     if size > MAX_CHARACTERS:
                         break
@@ -180,11 +182,35 @@ def _eml(path: str) -> str:
     return "\n".join([*headers, "", text]) if text.strip() or message["Subject"] else ""
 
 
+BLOCKS = ["address", "article", "blockquote", "dd", "div", "dt", "figcaption", "figure", "h1", "h2", "h3", "h4", "h5", "h6",
+          "hr", "li", "main", "ol", "p", "pre", "section", "table", "tr", "ul"]
+
+
 def html_text(html: bytes | str) -> str:
-    soup = BeautifulSoup(html, "lxml")
-    for tag in soup(["script", "style", "noscript"]):
+    return soup_text(BeautifulSoup(html, "lxml"))
+
+
+def soup_text(soup) -> str:
+    """The text as a person sees it: blocks become paragraphs and other line breaks mean nothing."""
+    for tag in soup(["script", "style", "noscript", "template"]):
         tag.decompose()
-    return " ".join(soup.stripped_strings)
+    for text in soup.find_all(string=True):
+        if type(text) is not NavigableString:  # a comment, for example
+            text.extract()
+        elif not text.find_parent("pre"):
+            text.replace_with(re.sub(r"\s+", " ", text))
+    for tag in soup.find_all("br"):
+        tag.replace_with("\n")
+    for tag in soup.find_all(["td", "th"]):
+        tag.append(" ")
+    for tag in soup.find_all(BLOCKS):
+        if tag.name in ("li", "tr", "dt", "dd"):
+            tag.append("\n")
+        else:
+            tag.insert(0, "\n\n")
+            tag.append("\n\n")
+    text = re.sub(r"[ \t]+\n", "\n", re.sub(r"\n (?! )", "\n", soup.get_text()))
+    return re.sub(r"\n{3,}", "\n\n", text).strip()
 
 
 def ocr_image(source) -> str:

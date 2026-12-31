@@ -1,12 +1,12 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AlertCircle,
   ArrowUp,
   BookmarkPlus,
   Copy,
-  ExternalLink,
+  Eye,
   FileText,
   Folder as FolderIcon,
   History,
@@ -87,6 +87,7 @@ function renderAnswerWithCitations(
 }
 
 const AskBrain: React.FC = () => {
+  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const queryClient = useQueryClient();
   const { folders, openAddContent } = useWorkspace();
@@ -534,7 +535,6 @@ const AskBrain: React.FC = () => {
               <div className="flex flex-col gap-3">
                 {activeTurn.sources.map((src) => {
                   const active = highlightedCite === src.index;
-                  const extUrl = safeHttpUrl(src.source);
                   return (
                     <article
                       key={`${src.index}-${src.contentId || src.source}`}
@@ -577,14 +577,14 @@ const AskBrain: React.FC = () => {
                       </p>
 
                       <div className="flex items-center justify-end gap-1 pt-1">
-                        {extUrl && (
+                        {src.contentId && (
                           <button
                             type="button"
-                            aria-label="Open external URL"
-                            onClick={() => window.open(extUrl, "_blank", "noopener,noreferrer")}
+                            aria-label="Open"
+                            onClick={() => navigate(`/view/${src.contentId}`)}
                             className="rounded p-1 text-muted-foreground hover:bg-surface-high hover:text-foreground"
                           >
-                            <ExternalLink className="h-3.5 w-3.5" />
+                            <Eye className="h-3.5 w-3.5" />
                           </button>
                         )}
                         {src.contentId && (

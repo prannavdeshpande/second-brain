@@ -100,6 +100,7 @@ class Ingestor:
             return {
                 "type": content_type, "s3_path": stored, "chunks": len(chunks),
                 "partial": any(d.metadata.get("partial") for d in documents),
+                "image": next((d.metadata["image"] for d in documents if d.metadata.get("image")), None),
                 "summary": self._summary([d.text for d in documents], language),
             }
 
@@ -145,7 +146,7 @@ class Ingestor:
 
     @staticmethod
     def _chunks(documents, source) -> list[Document]:
-        chunks = [Document(text, {**{k: v for k, v in doc.metadata.items() if k != "partial"}, "source": source})
+        chunks = [Document(text, {**{k: v for k, v in doc.metadata.items() if k not in ("partial", "image")}, "source": source})
                   for doc in documents for text in splitter.split_text(doc.text)]
         if not chunks:
             raise ExtractionError("No text could be extracted")

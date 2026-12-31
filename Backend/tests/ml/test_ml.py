@@ -69,7 +69,7 @@ def test_refuses_to_start_without_key(monkeypatch):
 def test_file_round_trip(service):
     assert upload(service).json() == {
         "type": "file", "s3_path": "local://originals/u1/c1/note.txt", "chunks": 1,
-        "partial": False, "summary": None}
+        "partial": False, "image": None, "summary": None}
     result = ask(service)
     assert result["answer"] == "hello world"
     assert result["sources"][0]["content_id"] == "c1"
@@ -434,7 +434,7 @@ EML = (b"Subject: =?utf-8?b?UGxhbiDinJM=?=\r\nFrom: a@example.com\r\nContent-Typ
     ("a.xlsx", office("xlsx"), ["Budget\nRent | 500"]),
     ("a.epub", office("epub"), ["Chapter one", "Chapter two"]),
     ("a.eml", EML, ["Subject: Plan \u2713\nFrom: a@example.com\n\nMeet at noon"]),
-    ("a.html", b"<script>x</script><h1>Hi</h1>there", ["Hi there"]),
+    ("a.html", b"<script>x</script><h1>Hi</h1>there", ["Hi\n\nthere"]),
     ("a.csv", "name,\u0928\u093e\u092e".encode(), ["name,\u0928\u093e\u092e"])])
 def test_more_file_types(tmp_path, name, content, expected):
     (tmp_path / "f").write_bytes(content)
@@ -497,6 +497,28 @@ def test_links_to_files_are_read(monkeypatch):
     assert "Rent" in serve(monkeypatch, office("xlsx"), "application/octet-stream")[0].text
     with pytest.raises(ExtractionError, match="not supported"):
         serve(monkeypatch, b"x", "application/zip")
+
+
+def test_pages_keep_their_paragraphs(monkeypatch):
+    words = "word " * 80
+    page = f"""<html><head><title>T</title><meta property="og:image" content="/a.png"></head><body><nav>Menu</nav><div>Ad</div>
+      <main><h1>Head</h1><p>One
+        two <b>three</b>.<br>Four</p><ul><li>a</li><li>b</li></ul><table><tr><td>x</td><td>y</td></tr></table>
+        <pre>if a:
+    b</pre><!-- hidden --><p>{words}</p></main></body></html>"""
+    [document] = serve(monkeypatch, page.encode(), "text/html")
+    assert document.text == ("T\n\nHead\n\nOne two three.\nFour\n\na\nb\n\nx y\n\nif a:\n    b\n\n" + words.strip())
+    assert document.metadata == {"image": "https://example.com/a.png"}
+
+
+def test_spreadsheet_columns_line_up(tmp_path):
+    from openpyxl import Workbook
+
+    book = Workbook()
+    for row in (["a", None, "c", None], [None, None], ["d"]):
+        book.active.append(row)
+    book.save(tmp_path / "f")
+    assert extract.extract_file(str(tmp_path / "f"), "x.xlsx")[0].text == "Sheet\na |  | c\nd"
 
 
 def test_pages_that_hide_their_text_are_marked(monkeypatch):

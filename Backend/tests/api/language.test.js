@@ -88,3 +88,17 @@ test('a link can be previewed before it is saved', async () => {
   ml.preview = async () => [503, { message: 'Could not reach the site' }];
   await preview('https://example.com/x').expect(503);
 });
+
+test('everyone who can see an item can read its text in the app', async () => {
+  const [user, other] = [await newUser(request), await newUser(request)];
+  ml.ingest = async () => [200, { type: 'url', s3_path: null, chunks: 1, image: 'https://a.test/p.png' }];
+  const { body } = await user.post('/api/content').send({ title: 'Page', url: 'https://a.test' }).expect(201);
+  const url = `/api/content/${body.data._id}`;
+  await until(async () => (await user.get(url)).body.data.status === 'ready', 'ready');
+  assert.deepEqual((await user.get(`${url}/text`).expect(200)).body.data, { text: 'extracted text', truncated: false });
+  await other.get(`${url}/text`).expect(404);
+  await request.get(`${url}/text`).expect(401);
+  await user.put(url).send({ isPublic: true }).expect(200);
+  assert.equal((await other.get(`${url}/text`).expect(200)).body.data.text, 'extracted text');
+  assert.equal((await other.get(url)).body.data.image, 'https://a.test/p.png');
+});

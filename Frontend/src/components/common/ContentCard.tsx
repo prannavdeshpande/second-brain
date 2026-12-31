@@ -1,10 +1,11 @@
 import React from "react";
+import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import {
   Ban,
   Download,
   Edit3,
-  ExternalLink,
+  Eye,
   Folder as FolderIcon,
   Globe,
   Loader2,
@@ -26,13 +27,13 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { ContentTypeIcon } from "@/components/common/ContentTypeIcon";
+import { Thumbnail } from "@/components/Thumbnail";
 import { StatusBadge } from "@/components/common/StatusBadge";
 import type { ContentItem, Folder } from "@/types/api";
 import {
   formatBytes,
   formatRelativeTime,
   getContentKindInfo,
-  safeHttpUrl,
 } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -68,7 +69,8 @@ export const ContentCard: React.FC<ContentCardProps> = ({
   onTagClick,
 }) => {
   const kind = getContentKindInfo(item.contentType, item.fileType);
-  const externalUrl = safeHttpUrl(item.source);
+  const navigate = useNavigate();
+  const view = () => navigate(`/view/${item._id}`);
   const isOwner = item.isOwner;
   const isUnsettled =
     item.status === "queued" ||
@@ -177,25 +179,14 @@ export const ContentCard: React.FC<ContentCardProps> = ({
               <TooltipContent>{item.isFavorite ? "Unfavorite" : "Favorite"}</TooltipContent>
             </Tooltip>
           )}
-          {externalUrl && (
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  aria-label="Open external URL"
-                  className="hidden h-8 w-8 sm:inline-flex"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    window.open(externalUrl, "_blank", "noopener,noreferrer");
-                  }}
-                >
-                  <ExternalLink className="h-3.5 w-3.5" />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>Open source</TooltipContent>
-            </Tooltip>
-          )}
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button variant="ghost" size="icon" aria-label="Open" className="hidden h-8 w-8 sm:inline-flex" onClick={(e) => stop(e, view)}>
+                <Eye className="h-3.5 w-3.5" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>Open</TooltipContent>
+          </Tooltip>
           {canDownload && onDownload && (
             <Tooltip>
               <TooltipTrigger asChild>
@@ -286,6 +277,8 @@ export const ContentCard: React.FC<ContentCardProps> = ({
         isDeleting && "pointer-events-none opacity-55",
       )}
     >
+      <div className="-mx-5 -mt-5 mb-4 empty:hidden"><Thumbnail item={item} /></div>
+
       {/* Top bar: Type badge + Status / Favorite */}
       <div className="mb-3 flex items-start justify-between gap-2">
         <div className="flex flex-wrap items-center gap-1.5">
@@ -347,13 +340,9 @@ export const ContentCard: React.FC<ContentCardProps> = ({
                     <Download className="mr-2 h-4 w-4" /> Download original
                   </DropdownMenuItem>
                 )}
-                {externalUrl && (
-                  <DropdownMenuItem
-                    onClick={() => window.open(externalUrl, "_blank", "noopener,noreferrer")}
-                  >
-                    <ExternalLink className="mr-2 h-4 w-4" /> Open URL
-                  </DropdownMenuItem>
-                )}
+                <DropdownMenuItem onClick={view}>
+                  <Eye className="mr-2 h-4 w-4" /> Open
+                </DropdownMenuItem>
                 {isUnsettled && onCancel && item.status !== "cancelling" && (
                   <DropdownMenuItem onClick={() => onCancel(item)}>
                     <Ban className="mr-2 h-4 w-4" /> Cancel indexing

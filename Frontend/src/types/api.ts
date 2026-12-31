@@ -73,6 +73,7 @@ export interface ContentItem {
   status?: ContentStatus;
   error?: string;
   aiSummary?: string;
+  image?: string;
   isPartial?: boolean;
   isFavorite?: boolean;
   folder?: string | null;

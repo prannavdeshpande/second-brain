@@ -57,12 +57,19 @@ const verify = (provider) => async (accessToken, refreshToken, profile, done) =>
 
 const configured = { google: Boolean(google.id && google.secret), github: Boolean(github.id && github.secret) };
 
+const callbackUrl = (provider) => `${apiUrl}/api/auth/${provider}/callback`;
+
+/** For the start of the server log: the address must be registered with the provider exactly like this. */
+const describe = () => Object.entries(configured).map(([provider, on]) => (on
+  ? `${provider} login is on. Callback URL to register: ${callbackUrl(provider)}`
+  : `${provider} login is off. Set ${provider.toUpperCase()}_CLIENT_ID and ${provider.toUpperCase()}_CLIENT_SECRET to use it`));
+
 function setup(passport) {
   if (configured.google) {
     passport.use(new GoogleStrategy({
       clientID: google.id,
       clientSecret: google.secret,
-      callbackURL: `${apiUrl}/api/auth/google/callback`,
+      callbackURL: callbackUrl('google'),
       scope: ['profile', 'email'],
       store,
     }, verify('google')));
@@ -71,7 +78,7 @@ function setup(passport) {
     passport.use(new GitHubStrategy({
       clientID: github.id,
       clientSecret: github.secret,
-      callbackURL: `${apiUrl}/api/auth/github/callback`,
+      callbackURL: callbackUrl('github'),
       scope: ['user:email'],
       allRawEmails: true, // includes whether each address is verified
       store,
@@ -79,4 +86,4 @@ function setup(passport) {
   }
 }
 
-module.exports = { setup, configured, resolveUser };
+module.exports = { setup, configured, describe, resolveUser };

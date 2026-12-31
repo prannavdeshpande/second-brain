@@ -12,7 +12,7 @@ import requests
 from bs4 import BeautifulSoup
 
 from errors import ExtractionError, TemporaryError
-from extract import Document, extract_file, ocr_image, transcribe
+from extract import Document, extract_file, ocr_image, soup_text, transcribe
 from gemini import READ_IMAGE, READ_MEDIA
 from safe_http import download
 
@@ -242,25 +242,28 @@ def _web_page(url: str, ai=None) -> list[Document]:
     if mime not in ("text/html", "application/xhtml+xml"):
         raise ExtractionError(f"Links to {mime} files are not supported; upload the file instead")
 
-    soup = BeautifulSoup(body, "html.parser")
-    about = _about(soup)
+    soup = BeautifulSoup(body, "lxml")
+    title, description, picture = _details(soup)
+    about = "\n".join(part for part in (title, description) if part)
     images = [urljoin(resp.url, img["src"]) for img in soup.find_all("img", src=True)
               if not _is_small(img)]
-    for tag in soup(["title", "script", "style", "noscript", "header", "footer", "nav", "aside"]):
+    for tag in soup(["title", "header", "footer", "nav", "aside"]):
         tag.decompose()
-    text = " ".join(soup.stripped_strings)
+    articles = soup.find_all("article")
+    main = soup.find("main") or (articles[0] if len(articles) == 1 else None)
+    text = soup_text(main) if main else ""
+    if len(text) < SHORT_PAGE:  # not where this page keeps its text
+        text = soup_text(soup)
     # Pages that load their text with scripts, and most video sites, give little more than this.
     metadata = {"partial": True} if len(text) < SHORT_PAGE and len(text) < len(about) else {}
+    picture = urljoin(resp.url, picture) if picture else ""
+    if picture.startswith("https://"):
+        metadata["image"] = picture[:2048]
     documents = [Document("\n\n".join(part for part in (about, text) if part), metadata)]
     for image in [i for i in images if i.startswith("http")][:MAX_PAGE_IMAGES]:
         if found := _image_text(image):
             documents.append(Document(found))
     return documents
-
-
-def _about(soup) -> str:
-    """The title and description a page gives to search engines and link previews."""
-    return "\n".join(part for part in _details(soup)[:2] if part)
 
 
 def _details(soup) -> tuple[str, str, str]:

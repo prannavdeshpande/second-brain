@@ -8,6 +8,8 @@ const number = (name, fallback) => {
   return value;
 };
 
+const text = (name) => env[name]?.trim() || undefined; // a pasted value often has a space around it
+
 const problems = [];
 for (const name of ['MONGO_URI', 'JWT_SECRET', 'ML_API_KEY']) {
   if (!env[name]) problems.push(`${name} is not set`);
@@ -45,8 +47,8 @@ module.exports = {
     pollMs: number('JOB_POLL_MS', 1000),
     sweepMs: number('JOB_SWEEP_MS', 60000),
   },
-  google: { id: env.GOOGLE_CLIENT_ID, secret: env.GOOGLE_CLIENT_SECRET },
-  github: { id: env.GITHUB_CLIENT_ID, secret: env.GITHUB_CLIENT_SECRET },
+  google: { id: text('GOOGLE_CLIENT_ID'), secret: text('GOOGLE_CLIENT_SECRET') },
+  github: { id: text('GITHUB_CLIENT_ID'), secret: text('GITHUB_CLIENT_SECRET') },
   stripe: {
     secretKey: env.STRIPE_SECRET_KEY,
     webhookSecret: env.STRIPE_WEBHOOK_SECRET,

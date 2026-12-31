@@ -6,7 +6,7 @@ const { protect, signToken } = require('../middleware/authMiddleware');
 const { authLimiter } = require('../middleware/rateLimit');
 const { configured } = require('../config/passport');
 const { clientUrl } = require('../config/env');
-const { HttpError, asyncHandler } = require('../utils/http');
+const { asyncHandler } = require('../utils/http');
 
 const router = express.Router();
 
@@ -16,9 +16,13 @@ router.get('/me', protect, asyncHandler(getProfile));
 router.put('/password', authLimiter, protect, asyncHandler(changePassword));
 router.post('/logout-all', protect, asyncHandler(logoutAll));
 
+/** Which buttons the login page should offer. */
+router.get('/providers', (req, res) => res.json({ success: true, data: configured }));
+
 for (const provider of ['google', 'github']) {
-  const requireConfigured = (req, res, next) => next(
-    configured[provider] ? undefined : new HttpError(503, `${provider} login is not configured`)
+  // The browser is here as a page, so it goes back to one rather than seeing JSON.
+  const requireConfigured = (req, res, next) => (
+    configured[provider] ? next() : res.redirect(`${clientUrl}/login?error=not_configured`)
   );
   router.get(`/${provider}`, requireConfigured, passport.authenticate(provider, { session: false }));
   router.get(`/${provider}/callback`, requireConfigured, (req, res, next) => {

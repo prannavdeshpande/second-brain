@@ -15,7 +15,7 @@ const extensionOf = (name) => path.extname(name).slice(1).toLowerCase();
 const storage = {
   _handleFile(req, file, cb) {
     const upload = uploads.write(file.originalname);
-    const discard = () => upload.abort().catch(() => {});
+    const discard = () => uploads.discard(upload).catch((error) => console.error('Discarding an upload failed:', error));
     file.stream.on('error', (error) => { discard(); cb(error); });
     // The client went away part-way through.
     req.once('close', () => { if (!req.complete) discard(); });

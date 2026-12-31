@@ -126,8 +126,8 @@ export interface ContentKindInfo {
   dotColor: string;
 }
 
-const IMAGE_EXTS = new Set(["jpg", "jpeg", "png", "gif", "bmp", "tiff", "webp"]);
-const AUDIO_EXTS = new Set(["mp3", "wav", "m4a", "flac", "ogg"]);
+const IMAGE_EXTS = new Set(["jpg", "jpeg", "png", "gif", "bmp", "tiff", "webp", "heic", "heif"]);
+const AUDIO_EXTS = new Set(["mp3", "wav", "m4a", "flac", "ogg", "aac"]);
 
 export function getContentKindInfo(contentType?: ContentType, fileType?: string): ContentKindInfo {
   const ext = (fileType || "").toLowerCase();

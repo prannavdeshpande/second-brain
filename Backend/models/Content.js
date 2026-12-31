@@ -29,6 +29,8 @@ const ContentSchema = new mongoose.Schema({
   // Written by AI, for the owner.
   aiSummary: { type: String },
   // The site gave only a title and description.
+  // The picture a web page gives to link previews.
+  image: { type: String },
   isPartial: { type: Boolean, default: false },
   // Raised for every attempt so the ML service can reject stale ones.
   generation: { type: Number, default: 0 },

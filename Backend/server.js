@@ -12,6 +12,7 @@ async function main() {
   if (runWorker) queue.start();
   const server = workerOnly ? null : require('./app').listen(config.port, () => {
     console.log(`API listening on port ${config.port}${runWorker ? ' (with worker)' : ''}`);
+    for (const line of require('./config/passport').describe()) console.log(line);
   });
   if (workerOnly) console.log('Worker started');
 

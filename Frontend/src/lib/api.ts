@@ -231,6 +231,7 @@ export function oauthUrl(provider: "google" | "github"): string {
 // --- Domain API wrappers ---
 
 export const authApi = {
+  providers: () => apiRequest<ApiSuccess<{ google: boolean; github: boolean }>>("/api/auth/providers"),
   register: (payload: { email: string; password: string; name?: string }) =>
     apiRequest<{ success: true; token: string }>("/api/auth/register", {
       method: "POST",
@@ -308,6 +309,7 @@ export const contentApi = {
     apiRequest<ApiSuccess<LinkDetails>>("/api/content/preview", { method: "POST", body: JSON.stringify({ url }) }),
   summarize: (id: string) =>
     apiRequest<ApiSuccess<{ aiSummary: string }>>(`/api/content/${id}/summary`, { method: "POST" }),
+  text: (id: string) => apiRequest<ApiSuccess<{ text: string; truncated: boolean }>>(`/api/content/${id}/text`),
   download: (id: string) => apiDownloadBlob(`/api/content/${id}/download`),
   listShares: (id: string) =>
     apiRequest<ApiSuccess<ShareRecipient[]>>(`/api/content/${id}/share`),

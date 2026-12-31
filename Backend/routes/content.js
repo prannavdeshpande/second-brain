@@ -26,6 +26,7 @@ router.route('/:id')
 router.get('/:id/download', asyncHandler(content.downloadContent));
 router.post('/:id/summary', searchLimiter, asyncHandler(content.summarizeContent));
 router.route('/:id/note').get(asyncHandler(notes.getNote)).put(asyncHandler(notes.updateNote));
+router.get('/:id/text', asyncHandler(content.readContent));
 router.put('/:id/text', uploadLimiter, asyncHandler(notes.updateText));
 router.post('/:id/note/suggest', searchLimiter, asyncHandler(notes.suggestSummary));
 router.post('/:id/cancel', asyncHandler(content.cancelContent));

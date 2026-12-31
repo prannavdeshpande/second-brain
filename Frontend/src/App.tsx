@@ -27,6 +27,7 @@ const Profile = lazy(() => import("./pages/Profile"));
 const Settings = lazy(() => import("./pages/Settings"));
 const Pricing = lazy(() => import("./pages/Pricing"));
 const Distill = lazy(() => import("./pages/Distill"));
+const Viewer = lazy(() => import("./pages/Viewer"));
 const Faq = lazy(() => import("./pages/Faq"));
 const Review = lazy(() => import("./pages/Review"));
 const Notebooks = lazy(() => import("./pages/Notebooks"));
@@ -90,6 +91,16 @@ const App = () => (
               />
 
               {/* Authenticated workspace routes */}
+              <Route
+                path="/view/:id"
+                element={
+                  <ProtectedRoute>
+                    <Suspense fallback={<RouteFallback />}>
+                      <Viewer />
+                    </Suspense>
+                  </ProtectedRoute>
+                }
+              />
               <Route
                 path="/library/:id"
                 element={
