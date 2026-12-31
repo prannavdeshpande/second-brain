@@ -1,0 +1,73 @@
+# The whole app: docker compose up -d --build
+# Settings come from Backend/.env. Only the addresses between the parts are set here.
+name: second-brain
+
+services:
+  mongo:
+    image: mongo:7
+    volumes:
+      - mongo:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  ml:
+    build:
+      context: Backend
+      dockerfile: ml.Dockerfile
+    env_file: Backend/.env
+    environment:
+      ML_HOST: 0.0.0.0
+      ML_PORT: 8000
+      CHROMA_DIR: /data/chroma
+      LOCAL_STORAGE_DIR: /data/files
+    volumes:
+      - library:/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=3)"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    restart: unless-stopped
+
+  api:
+    build: Backend
+    env_file: Backend/.env
+    environment:
+      MONGO_URI: mongodb://mongo:27017/second_brain_db
+      ML_API_URL: http://ml:8000
+      PORT: 5001
+    ports:
+      # On this computer only. Without 127.0.0.1, everyone on the same Wi-Fi could reach it.
+      - "127.0.0.1:5001:5001"
+    depends_on:
+      mongo:
+        condition: service_healthy
+      # Not waited for: without it everything except AI and new items still works.
+      ml:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:5001/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  web:
+    build: Frontend
+    ports:
+      - "127.0.0.1:8080:80"
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  mongo:
+    # The name used by the `docker run` command in Backend/README.md, so its data is still there.
+    name: second-brain-mongo
+  # Uploaded files and the search index
+  library:

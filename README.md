@@ -176,6 +176,7 @@ flowchart LR
 - MongoDB (local or Atlas)
 - AWS S3 bucket (optional; local disk is used without one)
 - Stripe account (optional)
+- Docker, for the short way to start it
 
 ### 1. Clone the repo
 
@@ -184,19 +185,37 @@ git clone https://github.com/your-username/second-brain.git
 cd second-brain
 ```
 
-### 2. Start the Frontend
+### 2. Start everything with Docker
+
+Copy `Backend/.env.example` to `Backend/.env` and fill in the required values
+([which ones](./Backend/README.md#setup)). Then:
 
 ```bash
-cd Frontend
-npm install
-npm run dev
-# → http://localhost:8080
+docker compose up -d --build     # start, or update after a code change
+docker compose logs -f api ml    # watch what the API and the AI service are doing
+docker compose down              # stop; your data stays
 ```
 
-### 3. Start the Backend and ML service
+Open http://localhost:8080. The first build takes a few minutes. The app starts again together with Docker.
 
-See [Backend/README.md](./Backend/README.md#setup). In short: copy `Backend/.env.example` to
-`Backend/.env`, fill in the three required values, then run the ML service and the API.
+**Never add `-v` to `docker compose down`**: that deletes the database and all uploaded files.
+
+Moving from a setup without Docker: stop it, then copy its files and search index over once.
+
+```bash
+docker rm -f second-brain-mongo   # only the container; its data is used by the new one
+docker compose build ml
+docker compose run --rm --no-deps -u root -v "$PWD/Backend:/old:ro" ml sh -c \
+  'mkdir -p /data/chroma /data/files; cp -r /old/chroma_db/. /data/chroma/; cp -r /old/local_storage/. /data/files/; chown -R app /data'
+```
+
+### Or without Docker, to see code changes at once
+
+```bash
+cd Frontend && npm install && npm run dev   # → http://localhost:8080
+```
+
+For the API and the AI service, see [Backend/README.md](./Backend/README.md#setup).
 
 ---
 
