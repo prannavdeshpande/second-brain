@@ -128,9 +128,25 @@ export interface SearchSource {
   snippet: string;
 }
 
-export interface SearchResponse {
+export interface ChatMessage {
+  _id: string;
+  question: string;
   answer: string;
+  general: string;
   sources: SearchSource[];
+  createdAt: string;
+}
+
+export interface ChatListItem {
+  _id: string;
+  title: string;
+  about: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface Chat extends ChatListItem {
+  messages: ChatMessage[];
 }
 
 export interface NamedCount {

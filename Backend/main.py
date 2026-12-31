@@ -37,12 +37,20 @@ LANGUAGE = r"^[A-Za-z() ,-]{2,60}$"
 PathId = Annotated[str, Path(pattern=ID)]
 
 
+class Turn(BaseModel):
+    question: str = Field(max_length=2000)
+    answer: str = Field(max_length=20000)
+
+
 class QueryRequest(BaseModel):
     user_id: str = Field(pattern=ID)
     query: str = Field(min_length=1, max_length=2000)
     exclude_content_ids: list[str] = []
     language: str | None = Field(default=None, pattern=LANGUAGE)
     content_id: str | None = Field(default=None, pattern=ID)
+    history: list[Turn] = Field(default=[], max_length=10)
+    # Whether the AI may add what it knows itself. That part is returned separately.
+    general: bool = False
 
 
 class PreviewRequest(BaseModel):
@@ -145,17 +153,17 @@ def create_app(store=None, storage=None, answerer=None, api_key=None, ai=None) -
 
     @app.post("/query", dependencies=private)
     def query(request: QueryRequest):
-        if request.content_id:
-            # One item: read all of it if it fits, or a summary would miss most of it.
-            excerpts = store.passages(request.user_id, request.content_id)
-            if len(excerpts) > MAX_PASSAGES:
-                excerpts = store.query(request.user_id, request.query, limit=MAX_PASSAGES, content_id=request.content_id)
-        else:
-            excerpts = store.query(request.user_id, request.query, request.exclude_content_ids)
-        if not excerpts:
-            return {"answer": NO_RESULTS, "sources": []}
+        history = [turn.model_dump() for turn in request.history]
+        excerpts = store.passages(request.user_id, request.content_id) if request.content_id else []
+        # One item: read all of it if it fits, or a summary would miss most of it.
+        if not request.content_id or len(excerpts) > MAX_PASSAGES:
+            text = answerer.standalone(request.query, history)
+            excerpts = store.query(request.user_id, text, request.exclude_content_ids,
+                                   limit=MAX_PASSAGES if request.content_id else 5, content_id=request.content_id)
+        if not excerpts and not request.general:
+            return {"answer": NO_RESULTS, "general": "", "sources": []}
         return {
-            "answer": answerer(request.query, excerpts, request.language),
+            **answerer(request.query, excerpts, request.language, history=history, general=request.general),
             "sources": [
                 {"index": i, "content_id": e["content_id"], "source": e["source"],
                  "page": e.get("page"), "score": e["score"], "snippet": e["text"][:300]}

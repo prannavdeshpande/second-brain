@@ -40,20 +40,20 @@ const SECTIONS = [
   },
   {
     id: "ask-ai",
-    title: "Ask My Brain (Semantic RAG)",
+    title: "Ask My Brain",
     icon: Sparkles,
     items: [
       {
-        heading: "Grounded answers only",
-        body: "Answers are generated exclusively from your own content items whose status is ready, using inline [1], [2] citation chips.",
+        heading: "Where answers come from",
+        body: "Answers use what you saved, and numbers show which item a statement comes from. If your notes lack something, AI can add general knowledge, always in its own marked box. Turn on “Only use my notes” to leave that out.",
       },
       {
-        heading: "Saving AI syntheses",
-        body: "Click Save as Note under any answer to store the response and its referenced source list as a new indexed Markdown note.",
+        heading: "Saving an answer",
+        body: "Choose “Save as note” under any answer to keep it, with its sources, in your library.",
       },
       {
-        heading: "Session history",
-        body: "Recent questions are retained inside your current browser tab session. Server-side multi-turn thread persistence is not yet supported by the API.",
+        heading: "Chats",
+        body: "Every conversation is saved, and you can continue, rename or delete it later. Follow-up questions know what was said before in the same chat.",
       },
     ],
   },

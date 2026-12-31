@@ -32,6 +32,7 @@ app.use('/api/auth', require('./routes/auth'));
 app.use('/api/content', require('./routes/content'));
 app.use('/api/folders', require('./routes/folders'));
 app.use('/api/search', require('./routes/search'));
+app.use('/api/chats', require('./routes/chats'));
 app.use('/api/notebooks', require('./routes/notebooks'));
 app.use('/api', require('./routes/review'));
 app.get('/api/public/notebooks/:token', publicLimiter, asyncHandler(getPublicNotebook));

@@ -174,7 +174,7 @@ test('search is limited to the user and skips items being removed', async () => 
   ml.query = async () => [200, { answer: 'Yes [1]', sources: [{ index: 1, content_id: good._id, source: 'https://example.com', snippet: 's' }] }];
   const { body } = await alice.post('/api/search').send({ query: 'hi' }).expect(200);
   assert.equal(body.data.sources[0].title, 'Good');
-  assert.deepEqual(JSON.parse(ml.of('query')[0].body), { user_id: alice.id, query: 'hi', exclude_content_ids: [going._id] });
+  assert.deepEqual(JSON.parse(ml.of('query')[0].body), { user_id: alice.id, query: 'hi', general: false, history: [], exclude_content_ids: [going._id] });
   await alice.post('/api/search').send({ query: { a: 1 } }).expect(400);
   ml.query = async () => [503, { message: 'AI answers need GOOGLE_API_KEY to be configured' }];
   assert.match((await alice.post('/api/search').send({ query: 'hi' }).expect(503)).body.message, /GOOGLE_API_KEY/);

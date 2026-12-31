@@ -1,4 +1,7 @@
 import type {
+  Chat,
+  ChatListItem,
+  ChatMessage,
   LinkDetails,
   ActivityEntry,
   ApiSuccess,
@@ -18,7 +21,6 @@ import type {
   Topic,
   PaginatedResponse,
   PlanId,
-  SearchResponse,
   ShareRecipient,
   UserProfile,
   UserStats,
@@ -395,12 +397,26 @@ export const reviewApi = {
     }),
 };
 
+interface AskOptions {
+  language?: string;
+  /** Whether AI may add what it knows itself, shown apart from what is in the notes. */
+  general?: boolean;
+}
+
+export const chatsApi = {
+  list: () => apiRequest<ApiSuccess<ChatListItem[]>>("/api/chats"),
+  get: (id: string) => apiRequest<ApiSuccess<Chat>>(`/api/chats/${id}`),
+  start: (query: string, options: AskOptions & { about?: string }) =>
+    apiRequest<ApiSuccess<Chat>>("/api/chats", { method: "POST", body: JSON.stringify({ query, ...options }) }),
+  send: (id: string, query: string, options: AskOptions) =>
+    apiRequest<ApiSuccess<ChatMessage>>(`/api/chats/${id}/messages`, { method: "POST", body: JSON.stringify({ query, ...options }) }),
+  rename: (id: string, title: string) =>
+    apiRequest<ApiSuccess<{ title: string }>>(`/api/chats/${id}`, { method: "PUT", body: JSON.stringify({ title }) }),
+  remove: (id: string) => apiRequest<{ success: true }>(`/api/chats/${id}`, { method: "DELETE" }),
+};
+
 export const searchApi = {
-  ask: (query: string, { contentId, language }: { contentId?: string; language?: string } = {}) =>
-    apiRequest<ApiSuccess<SearchResponse>>("/api/search", {
-      method: "POST",
-      body: JSON.stringify({ query, contentId, language }),
-    }),
+  status: () => apiRequest<ApiSuccess<{ processing: boolean; ai: boolean }>>("/api/search/status"),
 };
 
 export const userApi = {

@@ -34,11 +34,25 @@ class LetterEmbedding(EmbeddingFunction):
         return [[text.lower().count(chr(97 + i)) + 0.01 for i in range(26)] for text in input]
 
 
+class Echo:
+    """Stands in for the Answerer."""
+    def __init__(self, reply):
+        self.reply = reply
+        self.calls = []
+
+    def standalone(self, question, history):
+        return history[-1]["question"] if history else question
+
+    def __call__(self, question, excerpts, language=None, **options):
+        self.calls.append(options)
+        return {"answer": self.reply(question, excerpts, language), "general": ""}
+
+
 @pytest.fixture
 def service(tmp_path):
     store = VectorStore(str(tmp_path / "chroma"), LetterEmbedding())
     app = create_app(store, LocalStorage(str(tmp_path / "files")),
-                     lambda q, excerpts, language=None: " | ".join(e["text"] for e in excerpts), "test-key")
+                     Echo(lambda q, excerpts, language: " | ".join(e["text"] for e in excerpts)), "test-key")
     with TestClient(app, headers=KEY) as client:
         client.store = store
         client.files = tmp_path / "files"
@@ -322,7 +336,7 @@ class FakeAI:
 def make_app(tmp_path, ai=None):
     store = VectorStore(str(tmp_path / "chroma"), LetterEmbedding(), ai=ai)
     app = create_app(store, LocalStorage(str(tmp_path / "files")),
-                     lambda q, excerpts, language=None: f"{language}: {excerpts[0]['text']}", "test-key", ai)
+                     Echo(lambda q, excerpts, language: f"{language}: {excerpts[0]['text']}"), "test-key", ai)
     return store, TestClient(app, headers=KEY)
 
 
@@ -585,19 +599,69 @@ def google(monkeypatch):
     server.shutdown()
 
 
+def said(content):
+    return content["parts"][0]["text"]
+
+
 def test_answers_follow_the_language(google):
     from answer import Answerer
 
     ai, server = google
     excerpts = [{"text": "Because", "source": "a.txt"}]
-    assert Answerer(ai)("Why?", excerpts) == "Yes [1]"
+    assert Answerer(ai)("Why?", excerpts) == {"answer": "Yes [1]", "general": ""}
     path, body = server.seen[-1]
-    assert "some-model:generateContent" in path and "[1] (a.txt)\nBecause" in body["contents"][0]["parts"][0]["text"]
-    assert "language the question is written in" in body["systemInstruction"]["parts"][0]["text"]
+    system = said(body["systemInstruction"])
+    assert "some-model:generateContent" in path and "[1] (a.txt)\nBecause" in said(body["contents"][0])
+    assert "language the question is written in" in system and "Use only the excerpts" in system and "[[GENERAL]]" not in system
     Answerer(ai)("Why?", excerpts, "Hindi")
-    assert "Always answer in Hindi." in server.seen[-1][1]["systemInstruction"]["parts"][0]["text"]
+    assert "Always answer in Hindi." in said(server.seen[-1][1]["systemInstruction"])
     with pytest.raises(TemporaryError, match="GOOGLE_API_KEY"):
         Answerer(None)("Why?", [])
+
+
+@pytest.mark.parametrize("text,answer,general", [
+    ("Each has a VM [1].\n[[GENERAL]]\nA pod is a group.", "Each has a VM [1].", "A pod is a group."),
+    ("[[GENERAL]]\nA pod is a group.", "", "A pod is a group."),
+    ("A VM [1].\n\n### **[[GENERAL]]**\n- a\n- b", "A VM [1].", "- a\n- b"),
+    ("Only notes [2].", "Only notes [2].", ""),
+    ("A pod is a group.", "", "A pod is a group.")])  # nothing cited, so not from the notes
+def test_knowledge_of_the_ai_is_kept_apart(google, text, answer, general):
+    from answer import Answerer
+
+    ai, server = google
+    server.text = text
+    assert Answerer(ai)("What is a pod?", [], general=True) == {"answer": answer, "general": general}
+    body = server.seen[-1][1]
+    assert "[[GENERAL]]" in said(body["systemInstruction"]) and "(none)" in said(body["contents"][0])
+
+
+def test_follow_up_questions_know_the_conversation(google):
+    from answer import Answerer
+
+    ai, server = google
+    answerer = Answerer(ai)
+    history = [{"question": "What is Kata?", "answer": "A runtime [2][3]."}]
+    answerer("And its price?", [], history=history)
+    contents = server.seen[-1][1]["contents"]
+    assert [c["role"] for c in contents] == ["user", "model", "user"]
+    assert (said(contents[0]), said(contents[1])) == ("What is Kata?", "A runtime.")
+    server.text = "price of Kata"
+    assert answerer.standalone("And its price?", history) == "price of Kata"
+    assert "A runtime" in said(server.seen[-1][1]["contents"][0])
+    seen = len(server.seen)
+    assert answerer.standalone("What is Kata?", []) == "What is Kata?" and len(server.seen) == seen
+    server.status = 503
+    assert answerer.standalone("And its price?", history) == "And its price?"
+
+
+def test_follow_up_questions_search_with_context(service):
+    upload(service, "zebra", cid="c1")
+    upload(service, "qqqq", cid="c2")
+    history = [{"question": "zebra", "answer": "An animal [1]"}]
+    assert ask(service, query="and?", history=history)["sources"][0]["content_id"] == "c1"
+    assert ask(service, user="u9")["general"] == ""
+    assert ask(service, user="u9", general=True)["answer"] == ""  # asked although nothing is saved
+    assert service.post("/query", json={"user_id": "u1", "query": "q", "history": history * 11}).status_code == 422
 
 
 def test_marked_passages_shape_the_summary(google):
