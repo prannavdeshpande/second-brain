@@ -1,5 +1,8 @@
 import { youtubeId } from "@/lib/format";
 
+/** A shared ChatGPT chat, whose text is Markdown. */
+export const isSharedChat = (link: string) => /^https?:\/\/(www\.)?(chatgpt\.com|chat\.openai\.com)\/share\//.test(link);
+
 /** The player or post that a site offers for other pages, if the link is one we know. */
 export function embedFor(link: string): { src: string; title: string; tall: boolean } | null {
   const { hostname, pathname } = new URL(link);

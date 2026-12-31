@@ -21,7 +21,7 @@ const FEATURES = [
     icon: Sparkles,
     title: "Grounded AI Answers",
     description:
-      "Ask natural-language questions and receive synthesized answers linked directly to inline source citations from your own library.",
+      "Ask natural-language questions and get answers that link to the source in your own library.",
     accent: "text-primary bg-primary/12 border-primary/25",
   },
   {
@@ -128,13 +128,13 @@ const Landing: React.FC = () => {
             </h1>
 
             <p className="mx-auto mt-6 max-w-2xl text-base leading-relaxed text-muted-foreground sm:text-lg">
-              Save documents, web pages, YouTube videos, posts, and Markdown notes in one dark-first workspace—automatically indexed for semantic search and grounded AI answers.
+              Save documents, web pages, YouTube videos, posts, and Markdown notes in one dark-first workspace—ready to be searched and asked about.
             </p>
 
             <div className="mt-9 flex flex-wrap items-center justify-center gap-3">
               <Link to={isAuthenticated ? "/dashboard" : "/signup"}>
                 <Button variant="hero" size="lg">
-                  {isAuthenticated ? "Go to Command Center" : "Start Free (50 items)"}
+                  {isAuthenticated ? "Open the app" : "Start Free (50 items)"}
                   <ArrowRight className="h-4 w-4" />
                 </Button>
               </Link>
@@ -172,7 +172,7 @@ const Landing: React.FC = () => {
                 </div>
                 <div className="rounded-xl border border-border/80 bg-card p-4 text-xs leading-relaxed text-muted-foreground">
                   <p>
-                    Answers are synthesized strictly from top-ranked excerpts in your own indexed library, attaching inline citation markers{" "}
+                    Answers come from your own saved items, with general knowledge kept in a separate box, and carry citation markers{" "}
                     <span className="inline-flex rounded border border-primary/40 bg-primary/15 px-1 font-mono text-[10px] text-primary">1</span>{" "}
                     and{" "}
                     <span className="inline-flex rounded border border-primary/40 bg-primary/15 px-1 font-mono text-[10px] text-primary">2</span>{" "}
@@ -186,7 +186,7 @@ const Landing: React.FC = () => {
                   <BookOpen className="h-3 w-3 text-primary" /> Sources
                 </p>
                 {[
-                  { idx: 1, title: "RAG Survey.pdf", meta: "Page 4 · Semantic Match" },
+                  { idx: 1, title: "Reading list.pdf", meta: "Page 4" },
                   { idx: 2, title: "Architecture Notes.md", meta: "Markdown · Indexed" },
                 ].map((s) => (
                   <div key={s.idx} className="rounded-lg border border-border/80 bg-secondary/40 p-2.5">

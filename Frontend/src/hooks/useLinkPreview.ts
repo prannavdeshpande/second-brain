@@ -35,5 +35,5 @@ export function useLinkAutofill(raw: string, setTitle: Setter, setDescription: S
     setDescription((now) => (!now.trim() || now === previous.description ? description : now));
   }, [title, description, setTitle, setDescription]);
 
-  return { link, preview: preview.data, loading: Boolean(link) && (settled !== link || preview.isLoading), failed: preview.isError };
+  return { link, preview: preview.data, loading: Boolean(link) && (settled !== link || preview.isLoading), problem: preview.error?.message };
 }

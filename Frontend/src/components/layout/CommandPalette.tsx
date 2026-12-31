@@ -56,7 +56,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         <CommandEmpty>No matching commands.</CommandEmpty>
 
         {query.trim().length > 1 && (
-          <CommandGroup heading="AI Semantic Search">
+          <CommandGroup heading="Ask">
             <CommandItem onSelect={() => run(() => navigate(`/ask?q=${encodeURIComponent(query.trim())}`))}>
               <Sparkles className="mr-2 h-4 w-4 text-primary" />
               <span>Ask My Brain: &ldquo;{query.trim()}&rdquo;</span>

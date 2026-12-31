@@ -29,7 +29,7 @@ import { ShareContentDialog } from "@/components/ShareContentDialog";
 import { useWorkspace } from "@/components/layout/AppLayout";
 import { useAuth } from "@/contexts/AuthContext";
 import { useContentActions } from "@/hooks/useContentActions";
-import { contentApi, userApi } from "@/lib/api";
+import { contentApi, searchApi, userApi } from "@/lib/api";
 import { formatBytes, formatRelativeTime, getContentKindInfo } from "@/lib/format";
 import { UNSETTLED_STATUSES, type ActivityAction, type ContentItem, type Folder } from "@/types/api";
 import { cn } from "@/lib/utils";
@@ -86,6 +86,13 @@ const Dashboard: React.FC = () => {
     queryFn: async () => (await userApi.stats()).data,
   });
 
+  // Shown only if something is wrong.
+  const status = useQuery({
+    queryKey: ["ai-status"],
+    queryFn: async () => (await searchApi.status()).data,
+    refetchInterval: 60_000,
+  });
+
   const activityQuery = useQuery({
     queryKey: ["user-activity"],
     queryFn: async () => (await userApi.activity()).data,
@@ -117,7 +124,7 @@ const Dashboard: React.FC = () => {
   const topTag = stats?.tags?.[0];
 
   const typeSummary = useMemo(() => {
-    if (!stats || stats.types.length === 0) return "No types indexed yet";
+    if (!stats || stats.types.length === 0) return "Nothing saved yet";
     return stats.types
       .slice(0, 3)
       .map((t) => `${t.count} ${t.name.toUpperCase()}`)
@@ -135,7 +142,7 @@ const Dashboard: React.FC = () => {
   };
 
   const pinnedPrompt = topTag
-    ? `Synthesize the key themes and takeaways across my #${topTag.name} sources.`
+    ? `What are the main ideas in my #${topTag.name} notes?`
     : readyItemForSynthesis
       ? `Summarize the key insights from "${readyItemForSynthesis.title}".`
       : null;
@@ -150,31 +157,30 @@ const Dashboard: React.FC = () => {
               id="dashboard-heading"
               className="font-headline text-[28px] font-semibold leading-[34px] tracking-[-0.4px] text-foreground"
             >
-              Command Center
+              Dashboard
             </h1>
             <p className="text-sm text-muted-foreground tabular-nums">
-              {stats ? `${total.toLocaleString()} source${total === 1 ? "" : "s"} indexed` : "Loading library..."} across{" "}
+              {stats ? `${total.toLocaleString()} item${total === 1 ? "" : "s"} saved` : "Loading"} in{" "}
               {folders.length} folder{folders.length === 1 ? "" : "s"}
               {user?.plan ? ` · ${user.plan.charAt(0).toUpperCase() + user.plan.slice(1)} plan` : ""}
             </p>
           </div>
 
-          <span className="inline-flex w-fit items-center gap-2 rounded-full border border-border bg-surface-low px-3 py-1">
-            {unsettledCount > 0 ? (
-              <>
-                <Loader2 className="h-3 w-3 animate-spin text-primary" />
-                <span className="text-xs font-medium text-primary">
-                  Indexing {unsettledCount} item{unsettledCount === 1 ? "" : "s"}
-                </span>
-              </>
-            ) : (
-              <>
-                <span className="h-2 w-2 rounded-full bg-success" aria-hidden="true" />
-                <span className="text-xs font-medium text-muted-foreground">RAG Engine Ready</span>
-              </>
-            )}
-          </span>
+          {unsettledCount > 0 && (
+            <span className="inline-flex items-center gap-2 text-sm text-muted-foreground">
+              <Loader2 className="h-3.5 w-3.5 animate-spin text-primary" />
+              Reading {unsettledCount} new item{unsettledCount === 1 ? "" : "s"}
+            </span>
+          )}
         </div>
+
+        {status.data && !status.data.ai && (
+          <p role="status" className="rounded-lg border border-destructive/50 p-4 text-sm">
+            {status.data.processing
+              ? "AI is not set up, so there are no answers or summaries. The server needs GOOGLE_API_KEY."
+              : "The part that reads new items and answers questions isn't running. What you saved is safe, and new items will wait."}
+          </p>
+        )}
 
         {/* Unified Quick Ask & Capture Strip */}
         <div className="flex flex-col justify-between gap-4 rounded-lg border border-border bg-surface-low p-4 lg:flex-row lg:items-center">
@@ -234,7 +240,7 @@ const Dashboard: React.FC = () => {
         <div className="grid grid-cols-1 divide-y divide-border overflow-hidden rounded-lg border border-border bg-surface-low sm:grid-cols-2 sm:divide-x sm:divide-y-0 xl:grid-cols-4">
           <div className="flex flex-col justify-between gap-1.5 p-4">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-medium text-muted-foreground">Indexed Sources</span>
+              <span className="text-xs font-medium text-muted-foreground">Saved items</span>
               {stats && (
                 <span className="text-xs font-medium tabular-nums text-success">
                   {stats.favorites} ★
@@ -385,7 +391,7 @@ const Dashboard: React.FC = () => {
               title={recentItems.length === 0 ? "No sources yet" : "No items match this filter"}
               description={
                 recentItems.length === 0
-                  ? "Upload a PDF, import a URL, or write a Markdown note to build your indexed knowledge base."
+                  ? "Upload a PDF, import a URL, or write a Markdown note to begin."
                   : "Switch filter tabs or view your full Content Library."
               }
               action={
@@ -592,22 +598,22 @@ const Dashboard: React.FC = () => {
               <div className="flex items-center gap-2">
                 <Sparkles className="h-4 w-4 text-primary" />
                 <h3 className="text-[15px] font-semibold leading-[22px] text-foreground">
-                  Quick synthesis
+                  Ask about your notes
                 </h3>
               </div>
               <span className="text-xs font-medium text-muted-foreground">
-                {topTag ? `#${topTag.name}` : "RAG"}
+                {topTag && `#${topTag.name}`}
               </span>
             </header>
 
             <p className="text-sm leading-relaxed text-muted-foreground">
               {pinnedPrompt ||
-                "Upload your first document, URL, or note to run grounded AI synthesis across your knowledge base."}
+                "Save your first link, file or note, and you can ask questions about it."}
             </p>
 
             <footer className="flex items-center justify-between gap-2 border-t border-border pt-3">
               <span className="text-xs tabular-nums text-muted-foreground">
-                {topTag ? `${topTag.count} tagged source${topTag.count === 1 ? "" : "s"}` : `${total} total indexed`}
+                {topTag ? `${topTag.count} tagged item${topTag.count === 1 ? "" : "s"}` : `${total} saved`}
               </span>
               {pinnedPrompt ? (
                 <button
@@ -615,7 +621,7 @@ const Dashboard: React.FC = () => {
                   onClick={() => navigate(`/ask?q=${encodeURIComponent(pinnedPrompt)}`)}
                   className="inline-flex items-center gap-1 rounded bg-primary-container px-3 py-1.5 text-xs font-medium text-primary-on-container transition-opacity hover:opacity-90"
                 >
-                  Run Query
+                  Ask
                   <ArrowRight className="h-3.5 w-3.5" />
                 </button>
               ) : (
@@ -670,7 +676,7 @@ const Dashboard: React.FC = () => {
         open={Boolean(actions.deletingItem)}
         onOpenChange={(next) => !next && actions.setDeletingItem(null)}
         title={`Delete "${actions.deletingItem?.title || "item"}"?`}
-        description="This permanently removes the item and its indexed vectors from your Second Brain."
+        description="This permanently removes the item."
         confirmLabel="Delete"
         destructive
         loading={actions.deleteBusy}

@@ -6,7 +6,7 @@ two ever disagree, the code is right and this file needs fixing.
 - [Basics](#basics) · [Authentication](#authentication) · [Content](#content) ·
   [Background processing](#background-processing) · [Sharing and public content](#sharing-and-public-content) ·
   [Folders](#folders) · [Distill](#distill) · [Notebooks](#notebooks) ·
-  [Review and topics](#review-and-topics) · [AI search](#ai-search) · [User and account](#user-and-account) ·
+  [Review and topics](#review-and-topics) · [AI search](#ai-search) · [Chats](#chats) · [User and account](#user-and-account) ·
   [Billing](#billing) · [Health](#health)
 - [Frontend integration notes](#frontend-integration-notes) · [Not available](#not-available)
 
@@ -633,15 +633,42 @@ question, or in the profile's `language` if set. Send `language` to choose for o
 | `snippet` | The first 300 characters of the passage |
 
 - Optional `contentId`: answer from that item alone, reading all of it (up to about 100,000 characters).
-  `sources` then lists only the passages that the answer cites. `404` if it isn't your own `ready` item.
+  `404` if it isn't your own `ready` item.
 - Otherwise it uses only your own `ready` items, at most 5 passages, best match first.
 - With nothing indexed, `sources` is `[]` and `answer` says that nothing was found. That is a `200`.
-- The closest passages are returned even when they aren't relevant; the answer then says so.
-- Each question stands alone. The API keeps no conversation or history, and doesn't stream.
+- Each question stands alone; for a conversation use [chats](#chats). Nothing is streamed.
+- `sources` lists only the passages that the answer cites.
+- `general: true` lets AI add what it knows itself, in a separate `general` field that must be shown apart from
+  `answer`. Either can be `""`. Without it, `general` is always `""`.
 - Answers usually take a few seconds and can take up to 90, so show a loading state.
 
 Errors: `400` empty or too long, `429`, `503` the AI provider or processing service is unavailable or
 not configured.
+
+---
+
+## Chats
+
+| Endpoint | Body | Returns `data` |
+|---|---|---|
+| `GET /api/chats` | | The last 200, newest first: `_id`, `title`, `about`, dates |
+| `POST /api/chats` | `query`, and optionally `about`, `language`, `general` | `201`, the chat with its first message |
+| `GET /api/chats/:id` | | The chat with all `messages` |
+| `POST /api/chats/:id/messages` | `query`, and optionally `language`, `general` | `201`, the new message |
+| `PUT /api/chats/:id` | `title`, at most 200 characters | `_id`, `title` |
+| `DELETE /api/chats/:id` | | No `data` |
+
+A message is `{ "_id", "question", "answer", "general", "sources", "createdAt" }`, with the same fields as in
+[AI search](#ai-search). Follow-up questions know the last 6 messages. `about` is the `_id` of an item, to keep the
+whole chat about it. When an item is deleted, its passages leave `sources` too.
+
+A question is saved only once it is answered. Errors: `400`, `404`, `409` over 200 messages, `429` counted with AI
+search, `503`.
+
+### AI status
+
+`GET /api/search/status` → `{ "processing": true, "ai": true }` in `data`. `processing` is false while the AI service
+can't be reached, and `ai` is false if it has no `GOOGLE_API_KEY`.
 
 ---
 

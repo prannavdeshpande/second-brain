@@ -9,7 +9,7 @@ import { FilePreview, ItemText } from "@/components/ItemPreview";
 import { Picture } from "@/components/LinkPreview";
 import { Button } from "@/components/ui/button";
 import { contentApi, triggerBrowserDownload } from "@/lib/api";
-import { embedFor } from "@/lib/embeds";
+import { embedFor, isSharedChat } from "@/lib/embeds";
 import { isAudioExtension, isImageExtension, safeHttpUrl, VIDEO_EXTS } from "@/lib/format";
 import { UNSETTLED_STATUSES, type ContentItem } from "@/types/api";
 
@@ -38,8 +38,8 @@ const OpenedLink: React.FC<{ item: ContentItem; link: string }> = ({ item, link 
       )}
       <section aria-label="Text" className="space-y-2">
         {embed && <h2 className="text-lg font-bold">What was read from it</h2>}
-        {/* Notes on a video are written by AI, with its formatting. */}
-        <ItemText item={item} written={item.contentType === "youtube"} />
+        {/* Notes on a video and shared chats are written by AI, with its formatting. */}
+        <ItemText item={item} written={item.contentType === "youtube" || isSharedChat(link)} />
       </section>
     </div>
   );

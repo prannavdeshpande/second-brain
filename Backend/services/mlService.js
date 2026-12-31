@@ -69,12 +69,14 @@ exports.preview = (url) => call({ method: 'post', url: '/preview', data: { url }
 
 exports.text = (content) => call({ method: 'get', url: `${path(content)}/text`, timeout: 60000 });
 
-exports.query = ({ userId, query, excludeContentIds = [], contentId, language }) => call({
+exports.query = ({ userId, query, excludeContentIds = [], contentId, language, history, general }) => call({
   method: 'post',
   url: '/query',
   data: {
-    user_id: String(userId), query, language,
+    user_id: String(userId), query, language, history, general,
     exclude_content_ids: excludeContentIds.map(String), ...(contentId && { content_id: String(contentId) }),
   },
   timeout: 90000,
 });
+
+exports.health = () => call({ method: 'get', url: '/health', timeout: 5000 });

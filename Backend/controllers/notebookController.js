@@ -1,4 +1,5 @@
 const crypto = require('crypto');
+const Chat = require('../models/Chat');
 const Notebook = require('../models/Notebook');
 const Content = require('../models/Content');
 const Note = require('../models/Note');
@@ -188,7 +189,16 @@ exports.getPublicNotebook = async (req, res) => {
 };
 
 /** Deleted content also leaves notebooks and the copies people can open. */
-exports.forgetItems = (ids) => Notebook.updateMany(
+exports.forgetItems = (ids) => Promise.all([forgetInChats(ids), forgetInNotebooks(ids)]);
+
+/** An answer stays, but not the passage it was taken from. */
+const forgetInChats = (ids) => Chat.updateMany(
+  { 'messages.sources.contentId': { $in: ids } },
+  { $pull: { 'messages.$[].sources': { contentId: { $in: ids } } } },
+  { timestamps: false }
+);
+
+const forgetInNotebooks = (ids) => Notebook.updateMany(
   { $or: [{ items: { $in: ids } }, { 'share.items.content': { $in: ids } }] },
   [{ $set: {
     items: { $filter: { input: '$items', cond: { $not: { $in: ['$$this', ids] } } } },
