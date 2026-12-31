@@ -69,15 +69,19 @@ class VectorStore:
                 self._add(*map(list, zip(*rows[start:start + BATCH])))
             have.update(row[0] for row in rows)
 
-    def texts(self, user_id, content_id) -> list[str]:
+    def passages(self, user_id, content_id) -> list[dict]:
+        """Every chunk of one item, in reading order."""
         found = self.collection.get(where={"$and": [{"user_id": user_id}, {"content_id": content_id}]},
-                                    include=["documents"])
-        rows = sorted(zip(found["ids"], found["documents"]), key=lambda row: int(row[0].rsplit(":", 1)[1]))
-        return [text for _, text in rows]
+                                    include=["documents", "metadatas"])
+        rows = sorted(zip(found["ids"], found["documents"], found["metadatas"]),
+                      key=lambda row: int(row[0].rsplit(":", 1)[1]))
+        return [{"text": text, "score": 1.0, **metadata} for _, text, metadata in rows]
 
-    def query(self, user_id, text, exclude=(), limit=5) -> list[dict]:
+    def query(self, user_id, text, exclude=(), limit=5, content_id=None) -> list[dict]:
         where = {"user_id": user_id}
-        if exclude:
+        if content_id:
+            where = {"$and": [where, {"content_id": content_id}]}
+        elif exclude:
             where = {"$and": [where, {"content_id": {"$nin": list(exclude)}}]}
         question = {"query_embeddings": self.ai.embed([text], query=True)} if self.ai else {"query_texts": [text]}
         found = self.collection.query(**question, n_results=limit, where=where)

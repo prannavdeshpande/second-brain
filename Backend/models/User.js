@@ -12,10 +12,11 @@ const UserSchema = new mongoose.Schema({
   language: { type: String },
   // Included in tokens; raising it signs the user out everywhere.
   tokenVersion: { type: Number, default: 0 },
+  dismissedTopics: { type: [String], select: false, default: undefined },
 }, {
   timestamps: true,
   toJSON: {
-    transform: (doc, { password, tokenVersion, googleId, githubId, __v, ...user }) => ({
+    transform: (doc, { password, tokenVersion, dismissedTopics, googleId, githubId, __v, ...user }) => ({
       ...user,
       providers: [googleId && 'google', githubId && 'github'].filter(Boolean),
     }),

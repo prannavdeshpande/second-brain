@@ -3,47 +3,45 @@
 @tailwind utilities;
 
 /*
- * Second Brain — Google Stitch Design System Tokens
- * Typography: Fraunces (display/headline), Be Vietnam Pro (UI/body), JetBrains Mono (code/metrics)
- * Palette: Cobalt (#1A73E8), Mint (#188038 / #7ADB87), Crimson (#BA152C / #FFB3B1)
- * Dark canvas: #101418 | Dark sidebar: #0A0F13 | Light canvas: #F7F9FF | Light sidebar: #FFFFFF
+ * Second Brain design tokens: plain charcoal (dark), cool paper (light), one coral accent.
+ * Type: Familjen Grotesk for headings, Atkinson Hyperlegible for everything else.
  */
 
 @layer base {
   :root {
-    --background: 225 100% 98%;          /* #F7F9FF light-surface */
-    --foreground: 210 14% 11%;           /* #181C20 light-on-surface */
+    --background: 90 9% 95.7%;
+    --foreground: 180 5% 7.5%;
 
-    --surface: 225 100% 98%;             /* #F7F9FF */
-    --surface-lowest: 0 0% 100%;         /* #FFFFFF */
-    --surface-low: 220 47% 96%;          /* #F1F4FA */
-    --surface-container: 220 28% 94%;    /* #EBEEF4 */
-    --surface-high: 219 23% 92%;         /* #E5E8EE */
-    --surface-highest: 213 17% 89%;      /* #DFE3E8 */
+    --surface: 90 9% 95.7%;
+    --surface-lowest: 100 7% 91.6%;
+    --surface-low: 0 0% 100.0%;
+    --surface-container: 100 9% 93.1%;
+    --surface-high: 105 7% 89.4%;
+    --surface-highest: 108 6% 84.5%;
 
-    --card: 220 47% 96%;                 /* #F1F4FA */
-    --card-foreground: 210 14% 11%;      /* #181C20 */
+    --card: 0 0% 100.0%;
+    --card-foreground: 180 5% 7.5%;
 
-    --popover: 0 0% 100%;                /* #FFFFFF */
-    --popover-foreground: 210 14% 11%;
+    --popover: 0 0% 100.0%;
+    --popover-foreground: 180 5% 7.5%;
 
-    --primary: 211 100% 37%;             /* #005BBF light-primary */
-    --primary-foreground: 0 0% 100%;
-    --primary-container: 214 82% 51%;    /* #1A73E8 cobalt */
-    --on-primary-container: 0 0% 100%;
+    --primary: 14 88% 36.1%;
+    --primary-foreground: 0 0% 100.0%;
+    --primary-container: 14 88% 36.1%;
+    --on-primary-container: 0 0% 100.0%;
 
-    --secondary: 219 23% 92%;            /* #E5E8EE */
-    --secondary-foreground: 210 14% 11%; /* #181C20 */
-    --secondary-accent: 143 100% 22%;    /* #006E2B light-secondary */
+    --secondary: 105 7% 89.4%;
+    --secondary-foreground: 180 5% 7.5%;
+    --secondary-accent: 183 84% 23.9%;
 
-    --tertiary: 352 79% 41%;             /* #BA152C light-tertiary */
+    --tertiary: 39 100% 27.1%;
     --tertiary-foreground: 0 0% 100%;
 
-    --muted: 220 28% 94%;                /* #EBEEF4 */
-    --muted-foreground: 220 13% 29%;     /* #414754 light-on-surface-variant */
+    --muted: 100 9% 93.1%;
+    --muted-foreground: 163 4% 30.8%;
 
-    --accent: 219 23% 92%;               /* #E5E8EE subtle neutral hover */
-    --accent-foreground: 210 14% 11%;
+    --accent: 105 7% 89.4%;
+    --accent-foreground: 180 5% 7.5%;
 
     --destructive: 1 81% 41%;            /* #BB1713 light-error */
     --destructive-foreground: 0 0% 100%;
@@ -54,70 +52,73 @@
     --warning: 38 92% 45%;
     --warning-foreground: 26 91% 14%;
 
-    --border: 225 21% 80%;               /* #C1C6D6 light-outline-variant */
-    --border-strong: 224 7% 48%;         /* #727785 light-outline */
-    --input: 225 21% 80%;
-    --ring: 214 82% 51%;                 /* #1A73E8 */
+    --border: 108 5% 82.2%;
+    --border-strong: 146 3% 49.6%;
+    --input: 108 5% 82.2%;
+    --ring: 14 88% 36.1%;
 
-    --radius: 0.5rem;                    /* 8px default */
+    --highlight: 44 90% 78%;
+    --highlight-foreground: 180 5% 7.5%;
 
-    --gradient-primary: linear-gradient(135deg, #1A73E8 0%, #005BBF 100%);
-    --gradient-hero: linear-gradient(180deg, #F7F9FF 0%, #EBEEF4 100%);
-    --gradient-card: linear-gradient(180deg, #F1F4FA 0%, #EBEEF4 100%);
+    --radius: 0.375rem;
+
+    --gradient-primary: #AD310B;
+    --gradient-hero: #F4F5F3;
+    --gradient-card: #FFFFFF;
     --gradient-mesh: none;
 
-    --glass-background: hsla(225, 100%, 98%, 0.85);
-    --glass-border: hsla(225, 21%, 80%, 0.9);
+    --glass-background: #F4F5F3f2;
+    --glass-border: #D0D4CF;
 
     --shadow-soft: 0 1px 2px hsla(210, 14%, 11%, 0.05);
     --shadow-medium: 0 4px 14px -4px hsla(210, 14%, 11%, 0.09);
     --shadow-large: 0 16px 36px -12px hsla(210, 14%, 11%, 0.14);
-    --shadow-glow: 0 0 0 1px hsla(214, 82%, 51%, 0.35), 0 4px 16px -4px hsla(214, 82%, 51%, 0.25);
+    --shadow-glow: none;
 
-    --sidebar-background: 0 0% 100%;     /* #FFFFFF */
-    --sidebar-foreground: 220 13% 29%;   /* #414754 */
-    --sidebar-primary: 214 82% 51%;      /* #1A73E8 */
-    --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 219 23% 92%;       /* #E5E8EE */
-    --sidebar-accent-foreground: 210 14% 11%;
-    --sidebar-border: 225 21% 80%;       /* #C1C6D6 */
-    --sidebar-ring: 214 82% 51%;
+    --sidebar-background: 100 7% 91.6%;
+    --sidebar-foreground: 180 5% 7.5%;
+    --sidebar-primary: 14 88% 36.1%;
+    --sidebar-primary-foreground: 0 0% 100.0%;
+    --sidebar-accent: 105 7% 89.4%;
+    --sidebar-accent-foreground: 180 5% 7.5%;
+    --sidebar-border: 108 5% 82.2%;
+    --sidebar-ring: 14 88% 36.1%;
   }
 
   .dark {
-    --background: 210 20% 8%;            /* #101418 dark-surface */
-    --foreground: 213 17% 89%;           /* #DFE3E8 dark-on-surface */
+    --background: 180 4% 4.5%;
+    --foreground: 90 8% 94.9%;
 
-    --surface: 210 20% 8%;               /* #101418 */
-    --surface-lowest: 207 31% 5%;        /* #0A0F13 */
-    --surface-low: 210 14% 11%;          /* #181C20 */
-    --surface-container: 210 13% 13%;    /* #1C2024 */
-    --surface-high: 213 11% 17%;         /* #262A2F */
-    --surface-highest: 213 8% 21%;       /* #31353A */
+    --surface: 180 4% 4.5%;
+    --surface-lowest: 180 7% 2.9%;
+    --surface-low: 180 5% 8.2%;
+    --surface-container: 180 4% 11.0%;
+    --surface-high: 180 4% 14.7%;
+    --surface-highest: 180 4% 19.6%;
 
-    --card: 210 14% 11%;                 /* #181C20 */
-    --card-foreground: 213 17% 89%;      /* #DFE3E8 */
+    --card: 180 5% 8.2%;
+    --card-foreground: 90 8% 94.9%;
 
-    --popover: 210 13% 13%;              /* #1C2024 */
-    --popover-foreground: 213 17% 89%;
+    --popover: 180 5% 8.2%;
+    --popover-foreground: 90 8% 94.9%;
 
-    --primary: 221 100% 84%;             /* #ADC7FF dark-primary */
-    --primary-foreground: 213 100% 20%;  /* #002E68 dark-on-primary */
-    --primary-container: 214 82% 51%;    /* #1A73E8 cobalt */
-    --on-primary-container: 0 0% 100%;
+    --primary: 14 100% 70.0%;
+    --primary-foreground: 0 0% 6.7%;
+    --primary-container: 14 100% 70.0%;
+    --on-primary-container: 0 0% 6.7%;
 
-    --secondary: 213 11% 17%;            /* #262A2F */
-    --secondary-foreground: 213 17% 89%; /* #DFE3E8 */
-    --secondary-accent: 128 57% 67%;     /* #7ADB87 dark-secondary */
+    --secondary: 180 4% 14.7%;
+    --secondary-foreground: 90 8% 94.9%;
+    --secondary-accent: 182 61% 68.4%;
 
-    --tertiary: 1 100% 85%;              /* #FFB3B1 dark-tertiary */
+    --tertiary: 44 83% 71.6%;
     --tertiary-foreground: 350 100% 20%; /* #680011 */
 
-    --muted: 210 13% 13%;                /* #1C2024 */
-    --muted-foreground: 225 21% 80%;     /* #C1C6D6 dark-on-surface-variant */
+    --muted: 180 4% 11.0%;
+    --muted-foreground: 144 3% 71.2%;
 
-    --accent: 213 11% 17%;               /* #262A2F neutral hover */
-    --accent-foreground: 213 17% 89%;
+    --accent: 180 4% 14.7%;
+    --accent-foreground: 90 8% 94.9%;
 
     --destructive: 7 100% 83%;           /* #FFB4A9 dark-error */
     --destructive-foreground: 2 100% 21%;/* #690002 */
@@ -128,32 +129,33 @@
     --warning: 43 96% 56%;               /* #FBBF24 */
     --warning-foreground: 26 92% 14%;    /* #451A03 */
 
-    --border: 220 13% 29%;               /* #414754 dark-outline-variant */
-    --border-strong: 225 10% 58%;        /* #8B909F dark-outline */
-    --input: 220 13% 29%;
-    --ring: 221 100% 84%;                /* #ADC7FF */
+    --border: 180 4% 17.6%;
+    --border-strong: 154 3% 46.5%;
+    --input: 180 4% 17.6%;
+    --ring: 14 100% 70.0%;
 
-    --gradient-primary: linear-gradient(135deg, #1A73E8 0%, #155FC2 100%);
-    --gradient-hero: linear-gradient(180deg, #101418 0%, #0A0F13 100%);
-    --gradient-card: linear-gradient(180deg, #181C20 0%, #1C2024 100%);
+    --gradient-primary: #FF8A66;
+    --gradient-hero: #0B0C0C;
+    --gradient-card: #141616;
     --gradient-mesh: none;
 
-    --glass-background: hsla(210, 20%, 8%, 0.85);
-    --glass-border: hsla(220, 13%, 29%, 0.9);
+    --glass-background: #0B0C0Cf2;
+    --glass-border: #2B2F2F;
 
     --shadow-soft: 0 1px 2px hsla(0, 0%, 0%, 0.28);
     --shadow-medium: 0 8px 24px -8px hsla(0, 0%, 0%, 0.45);
     --shadow-large: 0 20px 48px -16px hsla(0, 0%, 0%, 0.65);
-    --shadow-glow: 0 0 0 1px hsla(221, 100%, 84%, 0.35), 0 4px 20px -6px hsla(214, 82%, 51%, 0.4);
+    --shadow-glow: none;
 
-    --sidebar-background: 207 31% 5%;    /* #0A0F13 */
-    --sidebar-foreground: 225 21% 80%;   /* #C1C6D6 */
-    --sidebar-primary: 214 82% 51%;      /* #1A73E8 */
-    --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 213 11% 17%;       /* #262A2F */
-    --sidebar-accent-foreground: 213 17% 89%;
-    --sidebar-border: 220 13% 29%;       /* #414754 */
-    --sidebar-ring: 221 100% 84%;
+    --sidebar-background: 180 7% 2.9%;
+    --sidebar-foreground: 90 8% 94.9%;
+    --sidebar-primary: 14 100% 70.0%;
+    --sidebar-primary-foreground: 0 0% 6.7%;
+    --sidebar-accent: 180 4% 14.7%;
+    --sidebar-accent-foreground: 90 8% 94.9%;
+    --sidebar-border: 180 4% 17.6%;
+    --sidebar-ring: 14 100% 70.0%;
+    --highlight: 44 70% 62%;
   }
 }
 
@@ -217,3 +219,18 @@
     @apply text-primary;
   }
 }
+
+/* Fixed Tailwind hues in older components were chosen for a dark page only. */
+@layer utilities {
+  :root:not(.dark) [class*="text-amber-"] { color: #7a4b00; }
+  :root:not(.dark) :is([class*="text-emerald-"], [class*="text-green-"]), :root:not(.dark) .text-success { color: #3f5c0c; }
+  :root:not(.dark) :is([class*="text-rose-"], [class*="text-red-"]) { color: #be241b; }
+  :root:not(.dark) :is([class*="text-sky-"], [class*="text-cyan-"], [class*="text-teal-"], [class*="text-blue-"], [class*="text-violet-"], [class*="text-indigo-"]) { color: #1b5a78; }
+}
+
+/* The current page and disabled buttons must be clear at a glance. */
+aside [aria-current="page"], aside [aria-current="page"] :is(svg, span) {
+  background: hsl(var(--primary));
+  color: hsl(var(--primary-foreground));
+}
+button:disabled { background: hsl(var(--surface-high)); color: hsl(var(--muted-foreground)); opacity: 1; }

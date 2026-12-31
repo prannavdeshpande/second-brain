@@ -7,6 +7,6 @@ const router = express.Router();
 router.use(protect);
 
 router.route('/').get(asyncHandler(folders.listFolders)).post(asyncHandler(folders.createFolder));
-router.route('/:id').put(asyncHandler(folders.renameFolder)).delete(asyncHandler(folders.deleteFolder));
+router.route('/:id').put(asyncHandler(folders.updateFolder)).delete(asyncHandler(folders.deleteFolder));
 
 module.exports = router;

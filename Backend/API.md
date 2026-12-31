@@ -5,7 +5,8 @@ two ever disagree, the code is right and this file needs fixing.
 
 - [Basics](#basics) · [Authentication](#authentication) · [Content](#content) ·
   [Background processing](#background-processing) · [Sharing and public content](#sharing-and-public-content) ·
-  [Folders](#folders) · [AI search](#ai-search) · [User and account](#user-and-account) ·
+  [Folders](#folders) · [Distill](#distill) · [Notebooks](#notebooks) ·
+  [Review and topics](#review-and-topics) · [AI search](#ai-search) · [User and account](#user-and-account) ·
   [Billing](#billing) · [Health](#health)
 - [Frontend integration notes](#frontend-integration-notes) · [Not available](#not-available)
 
@@ -45,7 +46,7 @@ There are no error codes in the body. Branch on the HTTP status, not on the mess
 | 403 | Plan limit reached, or the current password is wrong. **Never** means "signed out" | Show `message` |
 | 404 | Doesn't exist, or belongs to someone else (deliberately the same answer) | Show "not found" |
 | 409 | Conflicts with the current state | Refresh, show `message` |
-| 413 | File over 50 MB, or a JSON body over 100 KB | Show `message` |
+| 413 | File over 50 MB, or a JSON body over 100 KB (3 MB for notes and notebooks) | Show `message` |
 | 415 | Unsupported file type | Show `message` |
 | 429 | Too many requests; `Retry-After` is in seconds | Wait, don't retry automatically |
 | 500 | Unexpected; `message` is always `Server error` | Offer a retry |
@@ -69,7 +70,9 @@ Any authenticated endpoint can return 401 and 500, so the sections below leave t
 | Register, login, change password, delete account (counted together) | 20 per 15 minutes per IP address (`AUTH_RATE_LIMIT`) |
 | Add content, retry (counted together) | 30 per minute per user |
 | AI search, AI summaries (counted together) | 30 per minute per user |
-| Share | 20 per minute per user |
+| Link previews | 60 per minute per user |
+| Share, notebook links (counted together) | 20 per minute per user |
+| Open a shared notebook | 60 per minute per IP address |
 
 ---
 
@@ -442,15 +445,23 @@ Folders are flat (no nesting), private, and an item is in one folder at most.
 | Endpoint | Body | Returns `data` |
 |---|---|---|
 | `GET /api/folders` | | All folders, by name. Not paged |
-| `POST /api/folders` | `name` | `201`, the folder |
-| `PUT /api/folders/:id` | `name` | The folder |
+| `POST /api/folders` | `name`, and optionally `kind`, `goal`, `deadline` | `201`, the folder |
+| `PUT /api/folders/:id` | Any of `name`, `kind`, `goal`, `deadline`, `archived` | The folder |
 | `DELETE /api/folders/:id` | | No `data`; `message: "Folder deleted"` |
 
 ```json
-{ "_id": "665f...", "name": "Research", "createdAt": "2026-01-31T09:30:00.000Z", "itemCount": 12 }
+{
+  "_id": "665f...", "name": "Portfolio site", "kind": "project", "goal": "Go live",
+  "deadline": "2026-03-01T00:00:00.000Z", "archivedAt": null,
+  "createdAt": "2026-01-31T09:30:00.000Z", "itemCount": 12
+}
 ```
 
 - `name`: required, at most 100 characters, unique among your folders (case-sensitive).
+- `kind`: `project`, `area` or `resource` (the default, also for folders made before kinds existed).
+- `goal` (at most 500 characters) and `deadline` (`YYYY-MM-DD`): `null` clears them.
+- `archived`: `true` or `false`. A folder keeps its `kind` while archived, so restoring puts it back.
+  Its items stay in the library and in search.
 - Deleting a folder **keeps its items**; their `folder` becomes `null`.
 - Move an item with `PUT /api/content/:id` and `folder`.
 
@@ -469,6 +480,104 @@ sees it. If it can't be made, the item is saved without one.
 
 Errors: `404`, `409` not processed yet, `422` too little text, `429`, `503` the AI provider is unavailable
 or not configured.
+
+---
+
+## Distill
+
+What the owner has drawn out of one item, in layers: the text, bold passages, highlights, a summary.
+Only for the owner; everyone else gets `404`, even for public items.
+
+| Endpoint | Body | Returns `data` |
+|---|---|---|
+| `GET /api/content/:id/note` | | The text and its layers |
+| `PUT /api/content/:id/note` | `revision`, and `marks` and/or `summary` | The layers |
+| `PUT /api/content/:id/text` | `revision`, `text` | The layers and `marksLost` |
+| `POST /api/content/:id/note/suggest` | | `{ "summary": "..." }`, **not saved** |
+
+```json
+{
+  "text": "The best idea. Another idea.",
+  "truncated": false,
+  "editable": true,
+  "marks": [{ "start": 4, "end": 8, "level": "highlight", "quote": "best" }],
+  "summary": "Pick the best.",
+  "revision": 3,
+  "stage": 4
+}
+```
+
+- `stage`: `1` nothing yet, `2` has bold, `3` has highlights, `4` has a summary.
+- `marks` replaces the whole list, at most 500. `start` and `end` are JavaScript string positions in
+  `text`; `quote` must be exactly that part, at most 5000 characters. `level` is `bold` or `highlight`.
+- `summary`: at most 10000 characters. `""` clears it.
+- Send the `revision` you last received. `409` means that the note was changed elsewhere: load it again.
+- `editable` is true only for Markdown and text files up to 1 MB. Saving text replaces the original
+  file, and the item goes back to `queued` until it is indexed again. Marks move with their words;
+  `marksLost` counts those whose words are gone.
+- Other items show the text that was extracted from them, which can differ from the original's layout.
+- Suggestions need the AI provider and count towards the search limit.
+
+Errors: `400`, `404`, `409` changed elsewhere, or not processed yet, `413`, `422` too little text to summarize, `429`, `503`.
+
+---
+
+## Notebooks
+
+An ordered selection of items with the person's own writing, which can be shared by link.
+
+| Endpoint | Body | Returns `data` |
+|---|---|---|
+| `GET /api/notebooks` | | At most 200, last changed first: `_id`, `title`, `intro`, `itemCount`, `isShared`, dates |
+| `POST /api/notebooks` | `title`, and optionally `intro`, `draft`, `items` | `201`, the notebook |
+| `GET /api/notebooks/:id` | | The notebook |
+| `PUT /api/notebooks/:id` | Any of the same fields | The notebook |
+| `DELETE /api/notebooks/:id` | | No `data`. Its link stops working; its items stay |
+| `POST /api/notebooks/:id/link` | | `201`, `{ "token": "...", "updatedAt": "..." }` |
+| `PUT /api/notebooks/:id/link` | | The same, after updating the shared copy |
+| `DELETE /api/notebooks/:id/link` | | No `data`. The link stops working at once |
+| `GET /api/public/notebooks/:token` | | The shared copy. **No login** |
+
+```json
+{
+  "_id": "665f...", "title": "Calm software", "intro": "", "draft": "# My talk",
+  "createdAt": "...", "updatedAt": "...",
+  "share": { "token": "q3J...", "updatedAt": "..." },
+  "items": [{
+    "_id": "665f...", "title": "A talk", "description": "", "contentType": "youtube", "source": "https://...",
+    "status": "ready", "summary": "Reduce noise.", "highlights": ["Quiet is a feature"]
+  }]
+}
+```
+
+- `items` in a request is a list of content ids, at most 50, all your own. `title` at most 200
+  characters, `intro` 2000, `draft` 200000 (Markdown).
+- `share` is `null` when there is no link. `share.token` is `null` if the server's `JWT_SECRET` changed
+  since: the link still works but can't be shown, so offer to stop sharing and make a new one.
+- **Anyone with the link can read it.** They get a copy from the moment it was shared or last updated:
+  later changes stay private until `PUT .../link`. Deleting an item removes it from the copy at once.
+- The public copy has `title`, `intro`, `draft`, `author` (your name), `updatedAt` and `items` with
+  `title`, `contentType`, `fileType`, `url`, `summary`, `highlights`, and `text` for Markdown and text
+  notes. It has no ids, email, file names, folders or tags. Other files are not included, only named.
+
+Errors: `400`, `404`, `409` already shared, or not shared, `413` too large to share, `429`, `503`.
+
+---
+
+## Review and topics
+
+| Endpoint | Body | Returns `data` |
+|---|---|---|
+| `GET /api/review` | | What a weekly review needs |
+| `GET /api/topics/suggested` | | At most 6 topics, `[]` for a new account |
+| `POST /api/topics/dismiss` | `topic` | No `data`. It isn't suggested again |
+
+- Review: `inbox` (items in no folder) and `toDistill` (items without a summary, favourites first), each
+  `{ "count": 12, "items": [...] }` with at most 10 items; `projects`, the active ones by deadline; and
+  `resurface`, one item not opened for 21 days or `null`.
+- A topic is a tag on at least two items:
+  `{ "topic": "design", "reason": "3 items, none summarized yet", "question": "...", "contentIds": [] }`.
+  The reason is counted from the person's content, not written by AI.
 
 ---
 
@@ -511,7 +620,9 @@ question, or in the profile's `language` if set. Send `language` to choose for o
 | `score` | Similarity, about 0 to 1 (rarely below 0). For ordering, not a confidence |
 | `snippet` | The first 300 characters of the passage |
 
-- Uses only your own `ready` items, at most 5 passages, best match first.
+- Optional `contentId`: answer from that item alone, reading all of it (up to about 100,000 characters).
+  `sources` then lists only the passages that the answer cites. `404` if it isn't your own `ready` item.
+- Otherwise it uses only your own `ready` items, at most 5 passages, best match first.
 - With nothing indexed, `sources` is `[]` and `answer` says that nothing was found. That is a `200`.
 - The closest passages are returned even when they aren't relevant; the answer then says so.
 - Each question stands alone. The API keeps no conversation or history, and doesn't stream.
@@ -702,8 +813,8 @@ The API has none of these. Hide them in the UI rather than showing made-up data:
 
 - Password reset and email verification (no email is sent at all), changing the email, uploading an avatar
 - Linking Google or GitHub from the settings page, two-factor login, a list of active sessions
-- Notifications, likes, comments, team workspaces, sharing with edit rights, anonymous links
-- Nested folders, bulk actions, sorting options, undoing a delete, editing a note's text
-- Chat history, streamed answers, limiting a search to one folder or item
+- Notifications, likes, comments, team workspaces, sharing with edit rights, links to a single item
+- Nested folders, bulk actions, sorting options, undoing a delete
+- Chat history, streamed answers, limiting a search to one folder
 - Similarity between items (a graph can only connect them by tags and folders)
 - Prices, invoices and "cancels on" dates (Stripe's portal has them), live updates (poll instead)

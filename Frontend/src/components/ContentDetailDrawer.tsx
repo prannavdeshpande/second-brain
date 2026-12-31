@@ -9,6 +9,7 @@ import {
   ExternalLink,
   Eye,
   Folder as FolderIcon,
+  Highlighter,
   Globe,
   HardDrive,
   Loader2,
@@ -177,6 +178,11 @@ export const ContentDetailDrawer: React.FC<ContentDetailDrawerProps> = ({
             {canDownload && onDownload && (
               <Button variant="outline" size="sm" onClick={() => onDownload(item)}>
                 <Download className="h-3.5 w-3.5" /> Download
+              </Button>
+            )}
+            {isOwner && (
+              <Button size="sm" onClick={() => { onOpenChange(false); navigate(`/library/${item._id}`); }}>
+                <Highlighter className="h-3.5 w-3.5" /> Read and distill
               </Button>
             )}
             {isOwner && onToggleFavorite && (

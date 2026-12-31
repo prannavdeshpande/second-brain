@@ -103,9 +103,11 @@ class Gemini:
             raise TemporaryError("The AI provider returned an incomplete response")
         return vectors
 
-    def summarize(self, text: str, language: str | None = None) -> str:
+    def summarize(self, text: str, language: str | None = None, focus: str = "") -> str:
+        """`focus` holds passages that the person marked as important."""
         where = f"Write in {language}." if language else "Write in the language of the text."
-        return self.generate(f"Text:\n{text[:MAX_SUMMARY_INPUT]}", system=f"{SUMMARIZE} {where}")
+        marked = f"\n\nBuild the summary around these passages of it:\n{focus}" if focus else ""
+        return self.generate(f"Text:\n{text[:MAX_SUMMARY_INPUT]}{marked}", system=f"{SUMMARIZE} {where}")
 
     def read_youtube(self, url: str) -> str:
         return self._read({"file_uri": url}, READ_YOUTUBE)

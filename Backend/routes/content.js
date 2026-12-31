@@ -1,5 +1,6 @@
 const express = require('express');
 const content = require('../controllers/contentController');
+const notes = require('../controllers/noteController');
 const { protect } = require('../middleware/authMiddleware');
 const { uploadLimiter, shareLimiter, searchLimiter, previewLimiter } = require('../middleware/rateLimit');
 const upload = require('../middleware/uploadMiddleware');
@@ -24,6 +25,9 @@ router.route('/:id')
 
 router.get('/:id/download', asyncHandler(content.downloadContent));
 router.post('/:id/summary', searchLimiter, asyncHandler(content.summarizeContent));
+router.route('/:id/note').get(asyncHandler(notes.getNote)).put(asyncHandler(notes.updateNote));
+router.put('/:id/text', uploadLimiter, asyncHandler(notes.updateText));
+router.post('/:id/note/suggest', searchLimiter, asyncHandler(notes.suggestSummary));
 router.post('/:id/cancel', asyncHandler(content.cancelContent));
 router.post('/:id/retry', uploadLimiter, asyncHandler(content.retryContent));
 router.get('/:id/share', asyncHandler(content.listShares));

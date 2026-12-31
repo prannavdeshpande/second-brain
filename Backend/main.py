@@ -21,12 +21,15 @@ from pydantic import BaseModel, Field
 from answer import NO_RESULTS, Answerer
 from errors import ExtractionError, Superseded, TemporaryError
 from gemini import gemini_from_env
-from ingest import Ingestor
+from ingest import Ingestor, join_chunks
 from storage import storage_from_env
 from store import VectorStore
 from url_handler import preview_url
 
 log = logging.getLogger(__name__)
+
+# About 100,000 characters: enough to read most items whole.
+MAX_PASSAGES = 120
 
 ID = r"^[A-Za-z0-9_-]{1,64}$"
 # Written into the prompt, so only letters, spaces and brackets, as in "Chinese (Traditional)".
@@ -39,6 +42,7 @@ class QueryRequest(BaseModel):
     query: str = Field(min_length=1, max_length=2000)
     exclude_content_ids: list[str] = []
     language: str | None = Field(default=None, pattern=LANGUAGE)
+    content_id: str | None = Field(default=None, pattern=ID)
 
 
 class PreviewRequest(BaseModel):
@@ -47,6 +51,7 @@ class PreviewRequest(BaseModel):
 
 class SummaryRequest(BaseModel):
     language: str | None = Field(default=None, pattern=LANGUAGE)
+    focus: str = Field(default="", max_length=5000)
 
 
 def create_app(store=None, storage=None, answerer=None, api_key=None, ai=None) -> FastAPI:
@@ -128,11 +133,25 @@ def create_app(store=None, storage=None, answerer=None, api_key=None, ai=None) -
 
     @app.post("/content/{user_id}/{content_id}/summary", dependencies=private)
     def summarize(user_id: PathId, content_id: PathId, request: SummaryRequest):
-        return {"summary": ingestor.summarize(user_id=user_id, content_id=content_id, language=request.language)}
+        return {"summary": ingestor.summarize(user_id=user_id, content_id=content_id,
+                                              language=request.language, focus=request.focus)}
+
+    @app.get("/content/{user_id}/{content_id}/text", dependencies=private)
+    def text(user_id: PathId, content_id: PathId):
+        passages = store.passages(user_id, content_id)
+        if not passages:
+            raise HTTPException(404, "No text is indexed for this content")
+        return {"text": join_chunks([p["text"] for p in passages])}
 
     @app.post("/query", dependencies=private)
     def query(request: QueryRequest):
-        excerpts = store.query(request.user_id, request.query, request.exclude_content_ids)
+        if request.content_id:
+            # One item: read all of it if it fits, or a summary would miss most of it.
+            excerpts = store.passages(request.user_id, request.content_id)
+            if len(excerpts) > MAX_PASSAGES:
+                excerpts = store.query(request.user_id, request.query, limit=MAX_PASSAGES, content_id=request.content_id)
+        else:
+            excerpts = store.query(request.user_id, request.query, request.exclude_content_ids)
         if not excerpts:
             return {"answer": NO_RESULTS, "sources": []}
         return {

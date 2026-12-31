@@ -34,6 +34,7 @@ const ContentSchema = new mongoose.Schema({
   generation: { type: Number, default: 0 },
   isPublic: { type: Boolean, default: false },
   isFavorite: { type: Boolean, default: false },
+  lastOpenedAt: { type: Date },
   sharedWith: [{ type: mongoose.Schema.ObjectId, ref: 'User' }],
 }, { timestamps: true });
 

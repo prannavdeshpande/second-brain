@@ -6,6 +6,7 @@ const Activity = require('../models/Activity');
 const ml = require('../services/mlService');
 const uploads = require('../services/uploads');
 const { enqueue } = require('../services/queue');
+const { forgetItems } = require('./notebookController');
 const { hasRoom } = require('../services/plans');
 const { languageName } = require('../utils/language');
 const { HttpError, str, bool, id, tags, paging } = require('../utils/http');
@@ -177,6 +178,8 @@ exports.updateContent = async (req, res) => {
 exports.deleteContent = async (req, res) => {
   const content = await findOwned(req);
   await Content.updateOne({ _id: content._id }, { status: 'deleting' });
+  // Now, not when the worker gets to it: a shared page must lose the item at once.
+  await forgetItems([content._id]);
   await enqueue(content._id);
   await logActivity(req.user._id, 'delete_content', content);
   res.json({ success: true, message: 'Content deleted successfully' });
@@ -295,3 +298,6 @@ exports.previewLink = async (req, res) => {
     throw new HttpError(error.permanent ? 422 : 503, error.message);
   }
 };
+
+exports.findOwned = findOwned;
+exports.logActivity = logActivity;
