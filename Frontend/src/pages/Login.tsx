@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
-import { motion } from "framer-motion";
 import { AlertCircle, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -67,16 +66,13 @@ const Login: React.FC = () => {
       </header>
 
       <main className="flex flex-1 items-center justify-center px-4 pb-12">
-        <motion.div
-          initial={{ opacity: 0, y: 14, scale: 0.98 }}
-          animate={{ opacity: 1, y: 0, scale: 1 }}
-          transition={{ duration: 0.3 }}
+        <div
           className="w-full max-w-md"
         >
-          <Card className="border-border bg-card backdrop-blur-xl">
+          <Card className="border-border bg-card">
             <CardHeader className="space-y-1.5 text-center">
               <CardTitle className="text-2xl font-semibold">Welcome back</CardTitle>
-              <CardDescription>Sign in to access your Second Brain</CardDescription>
+              <CardDescription>Sign in to your Second Brain</CardDescription>
             </CardHeader>
             <CardContent className="space-y-5">
               {error && (
@@ -113,21 +109,21 @@ const Login: React.FC = () => {
                 </div>
                 <Button type="submit" className="w-full" disabled={submitting}>
                   {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
-                  Sign In
+                  Sign in
                 </Button>
               </form>
 
               <SocialLogin />
 
-              <p className="text-center text-xs text-muted-foreground">
+              <p className="text-center text-sm text-muted-foreground">
                 Don&apos;t have an account?{" "}
-                <Link to="/signup" className="font-medium text-primary hover:underline">
+                <Link to="/signup" className="font-medium text-foreground underline underline-offset-4">
                   Create one
                 </Link>
               </p>
             </CardContent>
           </Card>
-        </motion.div>
+        </div>
       </main>
     </div>
   );

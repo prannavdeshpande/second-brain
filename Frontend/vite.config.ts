@@ -27,7 +27,6 @@ export default defineConfig(({ mode }) => ({
       output: {
         manualChunks(id) {
           if (!id.includes("node_modules")) return;
-          if (id.includes("framer-motion")) return "vendor-motion";
           if (id.includes("@radix-ui") || id.includes("cmdk") || id.includes("sonner")) {
             return "vendor-ui";
           }

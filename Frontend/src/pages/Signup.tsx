@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { motion } from "framer-motion";
 import { AlertCircle, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -68,16 +67,13 @@ const Signup: React.FC = () => {
       </header>
 
       <main className="flex flex-1 items-center justify-center px-4 pb-12">
-        <motion.div
-          initial={{ opacity: 0, y: 14, scale: 0.98 }}
-          animate={{ opacity: 1, y: 0, scale: 1 }}
-          transition={{ duration: 0.3 }}
+        <div
           className="w-full max-w-md"
         >
-          <Card className="border-border bg-card backdrop-blur-xl">
+          <Card className="border-border bg-card">
             <CardHeader className="space-y-1.5 text-center">
               <CardTitle className="text-2xl font-semibold">Create your account</CardTitle>
-              <CardDescription>Start free with up to 50 items</CardDescription>
+              <CardDescription>Your first 50 items are free</CardDescription>
             </CardHeader>
             <CardContent className="space-y-5">
               {error && (
@@ -140,21 +136,21 @@ const Signup: React.FC = () => {
                 </div>
                 <Button type="submit" className="w-full" disabled={submitting}>
                   {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
-                  Create Account
+                  Create account
                 </Button>
               </form>
 
               <SocialLogin />
 
-              <p className="text-center text-xs text-muted-foreground">
+              <p className="text-center text-sm text-muted-foreground">
                 Already have an account?{" "}
-                <Link to="/login" className="font-medium text-primary hover:underline">
+                <Link to="/login" className="font-medium text-foreground underline underline-offset-4">
                   Sign in
                 </Link>
               </p>
             </CardContent>
           </Card>
-        </motion.div>
+        </div>
       </main>
     </div>
   );

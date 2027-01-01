@@ -1,11 +1,8 @@
 import React, { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import { motion } from "framer-motion";
-import { ArrowLeft, Check, ExternalLink, Loader2 } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import { Check, Loader2 } from "lucide-react";
+import { PublicHeader } from "@/components/layout/PublicHeader";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { Logo } from "@/components/common/Logo";
 import { useAuth } from "@/contexts/AuthContext";
 import { billingApi } from "@/lib/api";
 import type { BillingPeriod, PlanId } from "@/types/api";
@@ -21,45 +18,29 @@ interface PlanDef {
   popular?: boolean;
 }
 
+// Every feature is in every plan. What differs is `LIMITS` in Backend/services/plans.js.
 const PLANS: PlanDef[] = [
   {
     id: "free",
     name: "Free",
     price: { monthly: 0, yearly: 0 },
-    description: "Explore Second Brain and organize your first knowledge base.",
-    features: [
-      "Up to 50 items",
-      "File & URL ingestion (up to 50 MB)",
-      "Folders, tags & favorites",
-      "AI semantic search with citations",
-    ],
+    description: "To find out whether it helps you.",
+    features: ["50 items", "Summaries, questions and highlights", "Notebooks you can share", "Files up to 50 MB each"],
   },
   {
     id: "premium",
     name: "Premium",
     price: { monthly: 29, yearly: 290 },
-    description: "For researchers, builders, and daily knowledge workers.",
-    features: [
-      "Unlimited items",
-      "Multi-format extraction (PDF, audio, video)",
-      "Full sharing & public collections",
-      "Interactive knowledge graph",
-      "JSON data export",
-    ],
+    description: "When your library keeps growing.",
+    features: ["As many items as you like", "Everything in Free"],
     popular: true,
   },
   {
     id: "pro",
     name: "Pro",
     price: { monthly: 99, yearly: 990 },
-    description: "For power users demanding maximum scale and priority.",
-    features: [
-      "Everything in Premium",
-      "Unlimited items",
-      "Stripe customer portal & invoices",
-      "Session & security controls",
-      "Priority support",
-    ],
+    description: "When your work depends on it.",
+    features: ["Everything in Premium", "Priority support"],
   },
 ];
 
@@ -116,155 +97,69 @@ const Pricing: React.FC = () => {
     }
   };
 
+  const label = (plan: PlanDef) => {
+    if (currentPlan === plan.id) return isPaid ? "Manage your plan" : "Your plan";
+    if (!isAuthenticated) return plan.id === "free" ? "Start free" : `Choose ${plan.name}`;
+    if (isPaid) return "Change your plan";
+    return `Change to ${plan.name}`;
+  };
+
   return (
-    <div className="min-h-screen bg-background text-foreground">
-      <header className="sticky top-0 z-30 border-b border-border bg-background/65 backdrop-blur-xl">
-        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6">
-          <Link to="/" className="shrink-0">
-            <Logo />
-          </Link>
-          <Link to={isAuthenticated ? "/dashboard" : "/"}>
-            <Button variant="ghost" size="sm">
-              <ArrowLeft className="h-4 w-4" />
-              {isAuthenticated ? "Back to Dashboard" : "Back to Home"}
-            </Button>
-          </Link>
-        </div>
-      </header>
-
-      <main className="mx-auto max-w-6xl px-4 py-14 sm:px-6 sm:py-20">
-        <div className="mb-12 text-center">
-          <p className="mb-3 inline-flex rounded-full border border-border-strong bg-primary-subtle px-3 py-1 text-xs font-medium text-primary">
-            Simple, transparent pricing
-          </p>
-          <h1 className="text-3xl font-semibold sm:text-5xl">
-            Scale your <span className="text-gradient">Second Brain</span>
-          </h1>
-          <p className="mx-auto mt-3 max-w-xl text-sm text-muted-foreground sm:text-base">
-            Start free with up to 50 items. Upgrade or manage your subscription anytime via Stripe.
-          </p>
-
-          {/* Billing Period Toggle */}
-          <div className="mt-8 inline-flex items-center gap-1 rounded-full border border-border bg-hover p-1">
-            <button
-              type="button"
-              onClick={() => setPeriod("monthly")}
-              className={cn(
-                "rounded-full px-5 py-2 text-xs font-medium transition-all sm:text-sm",
-                period === "monthly"
-                  ? "bg-button text-button-foreground"
-                  : "text-muted-foreground hover:text-foreground",
-              )}
-            >
-              Monthly
-            </button>
-            <button
-              type="button"
-              onClick={() => setPeriod("yearly")}
-              className={cn(
-                "flex items-center gap-2 rounded-full px-5 py-2 text-xs font-medium transition-all sm:text-sm",
-                period === "yearly"
-                  ? "bg-button text-button-foreground"
-                  : "text-muted-foreground hover:text-foreground",
-              )}
-            >
-              Yearly
-              <Badge variant="secondary" className="bg-hover text-xs text-success border-border">
-                Save 17%
-              </Badge>
-            </button>
+    <div className="min-h-screen">
+      <PublicHeader />
+      <main className="mx-auto w-full max-w-6xl space-y-10 px-5 pb-24 pt-14 sm:px-8 sm:pt-20">
+        <div className="flex flex-wrap items-end justify-between gap-6">
+          <div className="space-y-3">
+            <h1 className="text-3xl sm:text-[2.75rem] sm:leading-[1.15]">Pay when you run out of room.</h1>
+            <p className="max-w-[54ch] text-lg text-muted-foreground">Every plan has every feature. Free holds 50 items.</p>
+          </div>
+          <div role="group" aria-label="Pay per" className="flex rounded border border-border p-1">
+            {(["monthly", "yearly"] as const).map((each) => (
+              <button
+                key={each}
+                type="button"
+                aria-pressed={period === each}
+                onClick={() => setPeriod(each)}
+                className={cn(
+                  "h-9 rounded px-4 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  period === each ? "bg-hover font-medium text-foreground" : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                {each === "monthly" ? "Monthly" : "Yearly, 2 months free"}
+              </button>
+            ))}
           </div>
         </div>
 
-        <div className="grid gap-6 md:grid-cols-3">
-          {PLANS.map((plan, idx) => {
-            const isCurrent = currentPlan === plan.id;
-            return (
-              <motion.div
-                key={plan.id}
-                initial={{ opacity: 0, y: 16 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.3, delay: idx * 0.06 }}
+        <div className="grid divide-y divide-border rounded-xl border border-border bg-card md:grid-cols-3 md:divide-x md:divide-y-0">
+          {PLANS.map((plan) => (
+            <section key={plan.id} aria-label={plan.name} className="flex flex-col gap-6 p-6 sm:p-8">
+              <div className="space-y-1">
+                <h2 className="text-2xl">{plan.name}</h2>
+                <p className="text-muted-foreground">{plan.description}</p>
+              </div>
+              <p>
+                <span className="font-headline text-[2.75rem] font-semibold leading-none tabular-nums">${plan.price[period]}</span>
+                {plan.price[period] > 0 && <span className="ml-2 text-muted-foreground">a {period === "monthly" ? "month" : "year"}</span>}
+              </p>
+              <ul className="flex-1 space-y-2.5">
+                {plan.features.map((feature) => (
+                  <li key={feature} className="flex gap-2.5"><Check aria-hidden="true" className="mt-1 h-4 w-4 shrink-0 text-subtle-foreground" /> {feature}</li>
+                ))}
+              </ul>
+              <Button
+                variant={plan.popular && !isPaid ? "default" : "outline"}
+                className="w-full"
+                disabled={busyPlan !== null || (currentPlan === plan.id && !isPaid)}
+                onClick={() => void handleSelectPlan(plan)}
               >
-                <Card
-                  className={cn(
-                    "relative flex h-full flex-col border-border bg-card transition-colors hover:border-border-strong",
-                    plan.popular && "border-primary",
-                  )}
-                >
-                  {plan.popular && (
-                    <div className="absolute -top-3 left-1/2 -translate-x-1/2">
-                      <Badge className="bg-button px-3 py-0.5 text-button-foreground">
-                        Most Popular
-                      </Badge>
-                    </div>
-                  )}
-
-                  <CardHeader className="pb-6 text-center">
-                    <CardTitle className="text-xl">{plan.name}</CardTitle>
-                    <CardDescription className="min-h-[40px] text-xs leading-relaxed">
-                      {plan.description}
-                    </CardDescription>
-                    <div className="pt-4">
-                      <span className="text-4xl font-semibold sm:text-5xl">
-                        ${plan.price[period]}
-                      </span>
-                      <span className="ml-1 text-sm text-muted-foreground">
-                        /{period === "monthly" ? "mo" : "yr"}
-                      </span>
-                    </div>
-                    {period === "yearly" && plan.price.yearly > 0 && (
-                      <p className="mt-1 text-xs text-success">
-                        2 months free compared to monthly billing
-                      </p>
-                    )}
-                  </CardHeader>
-
-                  <CardContent className="flex flex-1 flex-col justify-between gap-6">
-                    <ul className="space-y-3">
-                      {plan.features.map((feat) => (
-                        <li key={feat} className="flex items-start gap-2.5 text-sm text-foreground">
-                          <Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-                          <span>{feat}</span>
-                        </li>
-                      ))}
-                    </ul>
-
-                    <Button
-                      variant={plan.popular && !isCurrent ? "default" : "outline"}
-                      className="w-full"
-                      disabled={busyPlan === plan.id || (isCurrent && !isPaid)}
-                      onClick={() => handleSelectPlan(plan)}
-                    >
-                      {busyPlan === plan.id && <Loader2 className="h-4 w-4 animate-spin" />}
-                      {isCurrent
-                        ? isPaid
-                          ? (
-                            <>
-                              Manage Plan <ExternalLink className="h-3.5 w-3.5" />
-                            </>
-                          )
-                          : "Current Plan"
-                        : !isAuthenticated
-                          ? plan.id === "free"
-                            ? "Get Started Free"
-                            : `Choose ${plan.name}`
-                          : isPaid
-                            ? "Manage in Stripe"
-                            : plan.id === "free"
-                              ? "Included"
-                              : `Upgrade to ${plan.name}`}
-                    </Button>
-                  </CardContent>
-                </Card>
-              </motion.div>
-            );
-          })}
+                {busyPlan === plan.id && <Loader2 className="h-4 w-4 animate-spin" />}
+                {label(plan)}
+              </Button>
+            </section>
+          ))}
         </div>
-
-        <p className="mt-10 text-center text-xs text-muted-foreground">
-          Payments are handled securely by Stripe Checkout. Actual availability depends on configured Stripe price IDs on the server.
-        </p>
+        <p className="text-muted-foreground">Payments go through Stripe. You can change or cancel your plan in Settings.</p>
       </main>
     </div>
   );

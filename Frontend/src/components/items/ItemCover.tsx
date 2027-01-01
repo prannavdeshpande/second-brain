@@ -58,7 +58,7 @@ export const ItemCover: React.FC<ItemCoverProps> = ({ item, className, fallback 
           loading="lazy"
           referrerPolicy="no-referrer"
           onError={() => setBroken(true)}
-          className={cn("h-full w-full object-cover", item.fileType === "pdf" && "object-top")}
+          className={cn("h-full w-full object-cover", item.fileType === "pdf" ? "object-top" : "object-[50%_15%]")}
         />
       )}
       {video && (

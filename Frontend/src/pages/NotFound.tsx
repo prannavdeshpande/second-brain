@@ -1,46 +1,17 @@
 import React from "react";
 import { Link } from "react-router-dom";
-import { ArrowLeft, Compass, LayoutDashboard } from "lucide-react";
+import { PublicHeader } from "@/components/layout/PublicHeader";
 import { Button } from "@/components/ui/button";
-import { Logo } from "@/components/common/Logo";
 
-const NotFound: React.FC = () => {
-  return (
-    <div className="flex min-h-screen flex-col bg-background">
-      <header className="p-5 sm:p-6">
-        <Link to="/" className="inline-flex w-fit">
-          <Logo />
-        </Link>
-      </header>
-
-      <main className="flex flex-1 items-center justify-center px-4 pb-16">
-        <div className="surface-card max-w-md p-10 text-center">
-          <div className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-xl border border-border-strong bg-primary-subtle text-primary">
-            <Compass className="h-7 w-7" />
-          </div>
-          <p className="font-mono text-xs font-semibold text-primary">
-            Error 404
-          </p>
-          <h1 className="mt-2 text-3xl font-semibold">Page not found</h1>
-          <p className="mt-2 text-sm text-muted-foreground">
-            The route you tried to open doesn&apos;t exist or has been moved.
-          </p>
-          <div className="mt-7 flex flex-wrap items-center justify-center gap-2.5">
-            <Link to="/">
-              <Button variant="outline">
-                <ArrowLeft className="h-4 w-4" /> Home
-              </Button>
-            </Link>
-            <Link to="/dashboard">
-              <Button>
-                <LayoutDashboard className="h-4 w-4" /> Dashboard
-              </Button>
-            </Link>
-          </div>
-        </div>
-      </main>
-    </div>
-  );
-};
+const NotFound: React.FC = () => (
+  <div className="min-h-screen">
+    <PublicHeader />
+    <main className="mx-auto w-full max-w-6xl space-y-5 px-5 pt-20 sm:px-8">
+      <h1 className="text-3xl sm:text-quote">There is nothing at this address.</h1>
+      <p className="max-w-prose text-lg text-muted-foreground">The link may be old, or a letter may be missing.</p>
+      <Button asChild><Link to="/dashboard">Go to your library</Link></Button>
+    </main>
+  </div>
+);
 
 export default NotFound;

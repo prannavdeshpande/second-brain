@@ -50,7 +50,7 @@ export const ItemCard: React.FC<ItemViewProps> = ({ item, folderName, onOpen, ..
       <div className={cn("space-y-2 px-4", bare ? "py-3" : "py-4")}>
         {item.highlight && (
           <p dir="auto" className="line-clamp-5 font-headline text-xl font-medium">
-            <mark className="box-decoration-clone bg-highlight px-0.5 text-highlight-foreground">{item.highlight}</mark>
+            <mark className="marker">{item.highlight}</mark>
           </p>
         )}
         {!bare && title}

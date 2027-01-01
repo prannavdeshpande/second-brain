@@ -1,284 +1,166 @@
 import React from "react";
 import { Link } from "react-router-dom";
-import { motion } from "framer-motion";
-import {
-  ArrowRight,
-  BookOpen,
-  FileUp,
-  FolderKanban,
-  Network,
-  ShieldCheck,
-  Sparkles,
-  Youtube,
-} from "lucide-react";
+import { useTheme } from "next-themes";
+import { PublicHeader } from "@/components/layout/PublicHeader";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Logo } from "@/components/common/Logo";
 import { useAuth } from "@/contexts/AuthContext";
 
-const FEATURES = [
-  {
-    icon: Sparkles,
-    title: "Grounded AI Answers",
-    description:
-      "Ask natural-language questions and get answers that link to the source in your own library.",
-    accent: "text-primary bg-primary-subtle border-border-strong",
-  },
-  {
-    icon: FileUp,
-    title: "Multi-Format Ingestion",
-    description:
-      "Upload PDFs, DOCX, Markdown, images, audio, and video up to 50 MB, or import URLs from YouTube, X, Instagram, and the web.",
-    accent: "text-muted-foreground bg-hover border-border",
-  },
-  {
-    icon: FolderKanban,
-    title: "Folders, Tags & Filters",
-    description:
-      "Organize items into folders, star favorites, apply tags, and filter instantly across personal, shared, and public views.",
-    accent: "text-muted-foreground bg-hover border-border",
-  },
-  {
-    icon: Network,
-    title: "Interactive Knowledge Graph",
-    description:
-      "Explore how your saved documents connect across folders and tags with smooth zoom, pan, drag, and an accessible index fallback.",
-    accent: "text-success bg-hover border-border",
-  },
-  {
-    icon: Youtube,
-    title: "Async Processing Pipeline",
-    description:
-      "Uploads return immediately while background workers extract, chunk, and index content—with live status badges, cancel, and retry.",
-    accent: "text-destructive bg-hover border-border",
-  },
-  {
-    icon: ShieldCheck,
-    title: "Secure Account Control",
-    description:
-      "Email/password or Google & GitHub OAuth, session revocation across devices, JSON data export, and Stripe-managed billing.",
-    accent: "text-warning bg-hover border-border",
-  },
-];
+const WRAP = "mx-auto w-full max-w-6xl px-5 sm:px-8";
 
-const Landing: React.FC = () => {
+const Start: React.FC<{ note?: boolean }> = ({ note }) => {
   const { isAuthenticated } = useAuth();
-
   return (
-    <div className="relative min-h-screen overflow-x-clip bg-background text-foreground">
-      {/* Subtle decorative orbs */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute left-1/2 top-0 h-[420px] w-[780px] -translate-x-1/2 rounded-full bg-primary-subtle blur-[120px]"
-      />
-
-      {/* Navigation */}
-      <header className="sticky top-0 z-30 border-b border-border bg-background/65 backdrop-blur-xl">
-        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6">
-          <Link to="/" className="shrink-0">
-            <Logo />
-          </Link>
-
-          <nav className="hidden items-center gap-6 text-sm text-muted-foreground md:flex">
-            <a href="#features" className="transition-colors hover:text-foreground">Features</a>
-            <Link to="/pricing" className="transition-colors hover:text-foreground">Pricing</Link>
-          </nav>
-
-          <div className="flex items-center gap-2 sm:gap-3">
-            {isAuthenticated ? (
-              <Link to="/dashboard">
-                <Button size="sm">
-                  Open Dashboard <ArrowRight className="h-4 w-4" />
-                </Button>
-              </Link>
-            ) : (
-              <>
-                <Link to="/login">
-                  <Button variant="ghost" size="sm">Sign in</Button>
-                </Link>
-                <Link to="/signup">
-                  <Button size="sm">
-                    Get Started <ArrowRight className="h-4 w-4" />
-                  </Button>
-                </Link>
-              </>
-            )}
-          </div>
-        </div>
-      </header>
-
-      {/* Hero */}
-      <main>
-        <section className="mx-auto max-w-6xl px-4 pb-16 pt-16 text-center sm:px-6 sm:pt-24">
-          <motion.div
-            initial={{ opacity: 0, y: 18 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.5 }}
-            className="mx-auto max-w-4xl"
-          >
-            <div className="mb-7 inline-flex items-center gap-2 rounded-full border border-border-strong bg-primary-subtle px-3.5 py-1.5 text-xs font-medium text-primary">
-              <Sparkles className="h-3.5 w-3.5" />
-              AI-Powered Personal Knowledge Engine
-            </div>
-
-            <h1 className="text-4xl font-semibold sm:text-6xl lg:text-7xl">
-              Capture everything.
-              <br />
-              <span className="text-gradient">Query with citations.</span>
-            </h1>
-
-            <p className="mx-auto mt-6 max-w-2xl text-base leading-relaxed text-muted-foreground sm:text-lg">
-              Save documents, web pages, YouTube videos, posts, and Markdown notes in one dark-first workspace—ready to be searched and asked about.
-            </p>
-
-            <div className="mt-9 flex flex-wrap items-center justify-center gap-3">
-              <Link to={isAuthenticated ? "/dashboard" : "/signup"}>
-                <Button size="lg">
-                  {isAuthenticated ? "Open the app" : "Start Free (50 items)"}
-                  <ArrowRight className="h-4 w-4" />
-                </Button>
-              </Link>
-              <Link to="/pricing">
-                <Button variant="outline" size="lg">
-                  View Pricing
-                </Button>
-              </Link>
-            </div>
-          </motion.div>
-
-          {/* Product Architecture Preview Card */}
-          <motion.div
-            initial={{ opacity: 0, y: 28 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.65, delay: 0.12 }}
-            className="mx-auto mt-16 max-w-5xl rounded-xl border border-border bg-card p-3 backdrop-blur-xl sm:p-4"
-          >
-            <div className="mb-3 flex items-center justify-between px-2">
-              <div className="flex items-center gap-1.5">
-                <span className="h-2.5 w-2.5 rounded-full bg-hover" />
-                <span className="h-2.5 w-2.5 rounded-full bg-hover" />
-                <span className="h-2.5 w-2.5 rounded-full bg-hover" />
-              </div>
-              <Badge variant="outline" className="text-xs font-mono text-muted-foreground">
-                Illustrative workspace preview
-              </Badge>
-            </div>
-
-            <div className="grid gap-3 rounded-xl border border-border bg-background/80 p-4 text-left md:grid-cols-3 sm:p-5">
-              <div className="space-y-2.5 md:col-span-2">
-                <div className="flex items-center gap-2 rounded-lg border border-border-strong bg-primary-subtle px-3 py-2 text-xs text-primary">
-                  <Sparkles className="h-3.5 w-3.5 shrink-0" />
-                  <span className="truncate font-medium">How does retrieval-augmented generation reduce hallucinations?</span>
-                </div>
-                <div className="rounded-xl border border-border bg-card p-4 text-xs leading-relaxed text-muted-foreground">
-                  <p>
-                    Answers come from your own saved items, with general knowledge kept in a separate box, and carry citation markers{" "}
-                    <span className="inline-flex rounded border border-border-strong bg-primary-subtle px-1 font-mono text-xs text-primary">1</span>{" "}
-                    and{" "}
-                    <span className="inline-flex rounded border border-border-strong bg-primary-subtle px-1 font-mono text-xs text-primary">2</span>{" "}
-                    that link back to the original document and page.
-                  </p>
-                </div>
-              </div>
-
-              <div className="space-y-2">
-                <p className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
-                  <BookOpen className="h-3 w-3 text-primary" /> Sources
-                </p>
-                {[
-                  { idx: 1, title: "Reading list.pdf", meta: "Page 4" },
-                  { idx: 2, title: "Architecture Notes.md", meta: "Markdown · Indexed" },
-                ].map((s) => (
-                  <div key={s.idx} className="rounded-lg border border-border bg-hover p-2.5">
-                    <div className="flex items-center gap-2">
-                      <span className="flex h-5 w-5 items-center justify-center rounded border border-border-strong bg-primary-subtle font-mono text-xs font-semibold text-primary">
-                        {s.idx}
-                      </span>
-                      <span className="truncate text-xs font-medium text-foreground">{s.title}</span>
-                    </div>
-                    <p className="mt-1 pl-7 text-xs text-muted-foreground">{s.meta}</p>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </motion.div>
-        </section>
-
-        {/* Features Grid */}
-        <section id="features" className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
-          <div className="mb-12 text-center">
-            <h2 className="text-3xl font-semibold sm:text-4xl">
-              Built for serious knowledge work
-            </h2>
-            <p className="mx-auto mt-3 max-w-xl text-sm text-muted-foreground sm:text-base">
-              Everything you need to capture, organize, connect, and retrieve your ideas without losing provenance.
-            </p>
-          </div>
-
-          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {FEATURES.map((feature, idx) => (
-              <motion.div
-                key={feature.title}
-                initial={{ opacity: 0, y: 14 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true, amount: 0.2 }}
-                transition={{ duration: 0.3, delay: idx * 0.05 }}
-                className="surface-card surface-card-hover p-6"
-              >
-                <div className={`mb-4 flex h-10 w-10 items-center justify-center rounded-xl border ${feature.accent}`}>
-                  <feature.icon className="h-5 w-5" />
-                </div>
-                <h3 className="mb-2 text-base font-semibold">{feature.title}</h3>
-                <p className="text-sm leading-relaxed text-muted-foreground">
-                  {feature.description}
-                </p>
-              </motion.div>
-            ))}
-          </div>
-        </section>
-
-        {/* Final CTA */}
-        <section className="mx-auto max-w-5xl px-4 py-16 sm:px-6">
-          <div className="relative overflow-hidden rounded-xl border border-border-strong p-10 text-center sm:p-14">
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute left-1/2 top-1/2 h-64 w-96 -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary-subtle blur-3xl"
-            />
-            <div className="relative">
-              <h2 className="text-3xl font-semibold sm:text-4xl">
-                Ready to build your Second Brain?
-              </h2>
-              <p className="mx-auto mt-3 max-w-lg text-sm text-muted-foreground sm:text-base">
-                Start free with up to 50 items. Upgrade anytime via Stripe for unlimited capacity.
-              </p>
-              <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
-                <Link to="/signup">
-                  <Button size="lg">
-                    Create Free Account <ArrowRight className="h-4 w-4" />
-                  </Button>
-                </Link>
-                <Link to="/login">
-                  <Button variant="outline" size="lg">Sign In</Button>
-                </Link>
-              </div>
-            </div>
-          </div>
-        </section>
-      </main>
-
-      {/* Footer */}
-      <footer className="border-t border-border py-8">
-        <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-4 text-xs text-muted-foreground sm:flex-row sm:px-6">
-          <Logo compact />
-          <div className="flex items-center gap-5">
-            <Link to="/pricing" className="hover:text-foreground">Pricing</Link>
-            <Link to="/login" className="hover:text-foreground">Sign in</Link>
-            <Link to="/signup" className="hover:text-foreground">Sign up</Link>
-          </div>
-        </div>
-      </footer>
+    <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
+      <Button size="lg" className="text-base" asChild>
+        <Link to={isAuthenticated ? "/dashboard" : "/signup"}>{isAuthenticated ? "Open your library" : "Start free"}</Link>
+      </Button>
+      {note && !isAuthenticated && <p className="text-muted-foreground">Your first 50 items are free.</p>}
     </div>
   );
 };
+
+/** The real app with sample notes, in the theme the visitor is looking at. */
+const AppPicture: React.FC = () => {
+  const { resolvedTheme } = useTheme();
+  const theme = resolvedTheme === "light" ? "light" : "dark";
+  return (
+    <picture>
+      <source media="(max-width: 639px)" srcSet={`/landing/phone-${theme}.webp`} width={824} height={1480} />
+      <img
+        src={`/landing/library-${theme}.webp`}
+        width={2400}
+        height={1500}
+        alt="The library: a photo of a whiteboard, a recipe card, a report, links, and notes with highlighted sentences."
+        className="mx-auto w-full max-w-sm rounded-xl border border-border sm:max-w-none"
+      />
+    </picture>
+  );
+};
+
+const Source: React.FC<{ n: number; children: React.ReactNode }> = ({ n, children }) => (
+  <li className="flex items-center gap-1.5 rounded-full border border-border px-3 py-1 text-sm text-muted-foreground">
+    <span className="font-medium text-primary">{n}</span> {children}
+  </li>
+);
+const Cite: React.FC<{ n: number }> = ({ n }) => (
+  <span className="mx-0.5 rounded-sm border border-border bg-card px-1.5 py-0.5 text-xs font-medium text-primary">{n}</span>
+);
+
+const SAVED = [
+  ["Links", "Web pages, YouTube videos, shared ChatGPT chats"],
+  ["Files", "PDF, Word, PowerPoint, Excel, ebooks, emails"],
+  ["Pictures and sound", "Photos, scans, voice notes, recordings"],
+  ["Your own words", "Notes, written here or brought along as Markdown"],
+];
+
+const QUESTIONS = [
+  ["Who can see what I save?", "Only you, until you share an item or a notebook yourself."],
+  ["Does AI read it?", "Yes. The text of what you save is sent to Google's Gemini, which makes it searchable, writes summaries and answers your questions."],
+  ["Can it be wrong?", "Yes, like any AI. That is why answers show their sources, and why anything that isn't from your notes is kept apart."],
+  ["Can I take everything with me?", "You can export your notes' details, highlights, summaries, notebooks and chats at any time, and download each file you uploaded."],
+];
+
+const Landing: React.FC = () => (
+  <div className="min-h-screen">
+    <PublicHeader />
+    <main>
+      <section className={`${WRAP} space-y-8 pb-14 pt-14 sm:pb-20 sm:pt-24`}>
+        <h1 className="text-[2.75rem] leading-[1.18] sm:text-[4.25rem] lg:text-[5rem]">
+          <span className="block">Save anything.</span>
+          <span className="marker">Find it when you need it.</span>
+        </h1>
+        <p className="max-w-[54ch] text-lg text-muted-foreground sm:text-xl sm:leading-8">
+          An article, a video, a photo of a whiteboard. Second Brain reads it for you, so later you can search it,
+          ask about it, and use it in your own work.
+        </p>
+        <Start note />
+      </section>
+
+      <div className={WRAP}><AppPicture /></div>
+
+      <section className={`${WRAP} grid items-center gap-10 py-20 sm:py-32 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:gap-16`}>
+        <img
+          src="/landing/whiteboard.webp"
+          width={1200}
+          height={857}
+          loading="lazy"
+          alt="A photo of a whiteboard with a launch plan in four steps, names beside them, and things that are not for now."
+          className="w-full rounded-xl"
+        />
+        <div className="space-y-6">
+          <h2 className="text-3xl sm:text-quote">Take the photo. Ask later.</h2>
+          <p className="ml-auto w-fit rounded-2xl bg-hover px-4 py-2.5 text-lg">What do we have to do before March 14?</p>
+          <div className="space-y-3 text-lg">
+            <p>Three things come before you open sign-ups<Cite n={1} />:</p>
+            <ol className="list-decimal space-y-1 pl-6 marker:text-subtle-foreground">
+              <li>Invite 20 people, which is Mira’s job</li>
+              <li>Watch 5 of them use it, with Jon taking notes</li>
+              <li>Fix the first minute, together<Cite n={2} /></li>
+            </ol>
+          </div>
+          <ul className="flex flex-wrap gap-2">
+            <Source n={1}>Whiteboard, launch plan</Source>
+            <Source n={2}>Why people leave in the first week</Source>
+          </ul>
+        </div>
+      </section>
+
+      <section className="border-y border-border bg-card">
+        <div className={`${WRAP} space-y-10 py-20 sm:py-28`}>
+          <h2 className="text-3xl sm:text-quote">Keep the sentence, not the whole report.</h2>
+          <p className="max-w-[46ch] font-headline text-2xl leading-relaxed text-subtle-foreground sm:text-[1.75rem] sm:leading-[1.6]">
+            Almost nobody left because something was missing. <strong className="font-semibold text-foreground">They left because </strong>
+            <mark className="marker">the first session ended before anything useful had happened.</mark>{" "}
+            Nine of the twelve could not say what the product was for after using it once.
+          </p>
+          <p className="max-w-[60ch] text-lg text-muted-foreground">
+            Mark what matters while you read. Your highlights come back on your home page over time, and you can put
+            them into a notebook when you have something to write.
+          </p>
+        </div>
+      </section>
+
+      <section className={`${WRAP} grid gap-16 py-20 sm:py-28 lg:grid-cols-2`}>
+        <div>
+          <h2 className="mb-6 text-2xl">What you can save</h2>
+          <dl className="divide-y divide-border border-y border-border text-lg">
+            {SAVED.map(([name, what]) => (
+              <div key={name} className="py-4">
+                <dt className="font-medium">{name}</dt>
+                <dd className="text-muted-foreground">{what}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+        <div>
+          <h2 className="mb-6 text-2xl">Before you trust it</h2>
+          <dl className="divide-y divide-border border-y border-border text-lg">
+            {QUESTIONS.map(([question, answer]) => (
+              <div key={question} className="py-4">
+                <dt className="font-medium">{question}</dt>
+                <dd className="text-muted-foreground">{answer}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      </section>
+
+      <section className={`${WRAP} space-y-7 pb-24 sm:pb-32`}>
+        <h2 className="max-w-[20ch] text-3xl sm:text-[2.75rem] sm:leading-[1.15]">Start with one thing you don’t want to lose.</h2>
+        <Start />
+      </section>
+    </main>
+    <footer className="border-t border-border">
+      <div className={`${WRAP} flex flex-wrap items-center justify-between gap-4 py-6 text-sm text-muted-foreground`}>
+        <span>Second Brain</span>
+        <nav aria-label="Footer" className="flex">
+          {[["/pricing", "Pricing"], ["/login", "Sign in"], ["/signup", "Create an account"]].map(([to, label]) => (
+            <Link key={to} to={to} className="rounded px-3 py-2 hover:text-foreground">{label}</Link>
+          ))}
+        </nav>
+      </div>
+    </footer>
+  </div>
+);
 
 export default Landing;
