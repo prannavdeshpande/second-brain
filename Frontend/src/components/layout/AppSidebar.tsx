@@ -1,13 +1,14 @@
 import React from "react";
-import { NavLink, useLocation, useNavigate } from "react-router-dom";
-import { useTheme } from "next-themes";
+import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import {
   Archive, ArchiveRestore, BookOpen, ChevronsUpDown, CircleHelp, CreditCard, FolderPlus, House, Library, LogOut,
-  MessageSquare, MoreHorizontal, NotebookPen, PanelLeft, Pencil, Plus, Search, Settings, SunMoon, Trash2, Waypoints,
+  MessageSquare, MoreHorizontal, NotebookPen, PanelLeft, Pencil, Plus, Search, Settings, Trash2, Waypoints,
 } from "lucide-react";
+import { Logo } from "@/components/common/Logo";
+import { ThemeSwitch } from "@/components/common/ThemeSwitch";
 import { Button } from "@/components/ui/button";
 import {
-  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem,
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
   DropdownMenuSeparator, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -82,7 +83,6 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
   folders, totalContents, collapsed = false, onToggleCollapse, onSave, onSearch, onCreateFolder, ...folderActions
 }) => {
   const { user, logout } = useAuth();
-  const { theme, setTheme } = useTheme();
   const { pathname, search } = useLocation();
   const navigate = useNavigate();
   const activeFolder = pathname === "/library" ? new URLSearchParams(search).get("folder") : null;
@@ -99,8 +99,8 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
   return (
     <aside className={cn("flex h-full shrink-0 flex-col border-r border-border bg-background transition-[width] duration-150", collapsed ? "w-16" : "w-60")}>
       <div className="flex flex-col gap-0.5 p-3 pb-2">
-        <div className={cn("mb-2 flex h-9 items-center justify-between pl-2.5", collapsed && "justify-center pl-0")}>
-          {!collapsed && <span className="font-headline text-lg font-semibold">Second Brain</span>}
+        <div className={cn("mb-2 flex h-9 items-center justify-between pl-1", collapsed && "justify-center pl-0")}>
+          {!collapsed && <Link to="/" title="Go to the start page" className="rounded outline-none focus-visible:ring-2 focus-visible:ring-ring"><Logo /></Link>}
           {onToggleCollapse && (
             <Button variant="ghost" size="icon" className="h-8 w-8" onClick={onToggleCollapse} aria-label={collapsed ? "Widen sidebar" : "Narrow sidebar"}>
               <PanelLeft className="h-4 w-4" />
@@ -152,10 +152,10 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
         </div>
       )}
 
-      <div className="border-t border-border p-3">
+      <div className={cn("flex items-center gap-1 border-t border-border p-3", collapsed && "flex-col")}>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <button type="button" aria-label="Account and settings" className={cn(ROW, "h-11", REST, narrow)}>
+            <button type="button" aria-label="Account and settings" className={cn(ROW, "h-11 min-w-0 flex-1", REST, narrow)}>
               <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-hover text-xs font-medium text-foreground">
                 {getInitials(user?.name, user?.email)}
               </span>
@@ -170,16 +170,10 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
             <DropdownMenuItem onSelect={() => navigate("/faq")}><CircleHelp className="mr-2 h-4 w-4" /> Questions and answers</DropdownMenuItem>
             <DropdownMenuItem onSelect={() => navigate("/docs")}><BookOpen className="mr-2 h-4 w-4" /> Guide</DropdownMenuItem>
             <DropdownMenuSeparator />
-            <DropdownMenuLabel className="flex items-center font-normal text-muted-foreground"><SunMoon className="mr-2 h-4 w-4" /> Appearance</DropdownMenuLabel>
-            <DropdownMenuRadioGroup value={theme} onValueChange={setTheme}>
-              <DropdownMenuRadioItem value="dark">Dark</DropdownMenuRadioItem>
-              <DropdownMenuRadioItem value="light">Light</DropdownMenuRadioItem>
-              <DropdownMenuRadioItem value="system">Same as this device</DropdownMenuRadioItem>
-            </DropdownMenuRadioGroup>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem onSelect={() => { logout(); navigate("/"); }}><LogOut className="mr-2 h-4 w-4" /> Sign out</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => { logout(); window.location.assign("/"); }}><LogOut className="mr-2 h-4 w-4" /> Sign out</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
+        {named("Theme", <span><ThemeSwitch className="h-10 w-10 shrink-0" /></span>)}
       </div>
     </aside>
   );

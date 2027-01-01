@@ -15,6 +15,8 @@ services:
     restart: unless-stopped
 
   ml:
+    # So that `docker compose up` always runs the newest code, also without `--build`.
+    pull_policy: build
     build:
       context: Backend
       dockerfile: ml.Dockerfile
@@ -34,6 +36,7 @@ services:
     restart: unless-stopped
 
   api:
+    pull_policy: build
     build: Backend
     env_file: Backend/.env
     environment:
@@ -57,6 +60,7 @@ services:
     restart: unless-stopped
 
   web:
+    pull_policy: build
     build: Frontend
     ports:
       - "127.0.0.1:8080:80"

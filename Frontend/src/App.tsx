@@ -1,5 +1,5 @@
 import React, { Suspense, lazy } from "react";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { BrowserRouter, Navigate, Routes, Route, useLocation } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
 import { Toaster as Sonner } from "@/components/ui/sonner";
@@ -23,7 +23,6 @@ const AskBrain = lazy(() => import("./pages/AskBrain"));
 const BrainMap = lazy(() => import("./pages/BrainMap"));
 const UploadPage = lazy(() => import("./pages/UploadPage"));
 const Documentation = lazy(() => import("./pages/Documentation"));
-const Profile = lazy(() => import("./pages/Profile"));
 const Settings = lazy(() => import("./pages/Settings"));
 const Pricing = lazy(() => import("./pages/Pricing"));
 const Distill = lazy(() => import("./pages/Distill"));
@@ -51,13 +50,18 @@ const RouteFallback = () => (
   </div>
 );
 
-const ProtectedPage = ({ children }: { children: React.ReactNode }) => (
-  <ProtectedRoute>
-    <AppLayout>
-      <Suspense fallback={<RouteFallback />}>{children}</Suspense>
-    </AppLayout>
-  </ProtectedRoute>
-);
+const ProtectedPage = ({ children }: { children: React.ReactNode }) => {
+  const { pathname } = useLocation();
+  return (
+    <ProtectedRoute>
+      <AppLayout>
+        <ErrorBoundary resetKey={pathname}>
+          <Suspense fallback={<RouteFallback />}>{children}</Suspense>
+        </ErrorBoundary>
+      </AppLayout>
+    </ProtectedRoute>
+  );
+};
 
 const App = () => (
   <ErrorBoundary>
@@ -191,11 +195,7 @@ const App = () => (
               />
               <Route
                 path="/profile"
-                element={
-                  <ProtectedPage>
-                    <Profile />
-                  </ProtectedPage>
-                }
+                element={<Navigate to="/settings" replace />}
               />
               <Route
                 path="/settings"

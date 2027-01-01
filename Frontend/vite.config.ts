@@ -6,6 +6,8 @@ import { viteStaticCopy } from "vite-plugin-static-copy";
 
 // https://vitejs.dev/config/
 export default defineConfig(({ mode }) => ({
+  // Shown in Settings, to see at a glance which version is running.
+  define: { __BUILT_AT__: JSON.stringify(new Date().toISOString()) },
   server: {
     host: "::",
     port: 8080,

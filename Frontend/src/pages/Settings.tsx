@@ -1,721 +1,308 @@
 import React, { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  Activity,
-  CheckCircle2,
-  CreditCard,
-  Download,
-  Edit3,
-  ExternalLink,
-  HardDrive,
-  Library,
-  Loader2,
-  LogOut,
-  Plus,
-  Share2,
-  Shield,
-  Star,
-  Trash2,
-  User,
-} from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { Loader2 } from "lucide-react";
+import { toast } from "sonner";
+import { ConfirmDialog } from "@/components/common/ConfirmDialog";
+import { PageState } from "@/components/common/PageState";
+import { ThemeChoice } from "@/components/common/ThemeSwitch";
 import { LanguageSelect } from "@/components/LanguageSelect";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Separator } from "@/components/ui/separator";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Badge } from "@/components/ui/badge";
-import { Skeleton } from "@/components/ui/skeleton";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
-import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { useAuth } from "@/contexts/AuthContext";
 import { authApi, billingApi, triggerBrowserDownload, userApi } from "@/lib/api";
-import { formatBytes, formatDate, formatRelativeTime, getInitials } from "@/lib/format";
-import type { ActivityAction } from "@/types/api";
+import { formatBytes, formatDate, formatRelativeTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { toast } from "sonner";
 
-const ACTION_META: Record<ActivityAction, { label: string; icon: React.ElementType; color: string }> = {
-  add_content: { label: "Added", icon: Plus, color: "text-success bg-hover" },
-  edit_content: { label: "Edited", icon: Edit3, color: "text-primary bg-hover" },
-  delete_content: { label: "Deleted", icon: Trash2, color: "text-destructive bg-hover" },
-  share_content: { label: "Shared", icon: Share2, color: "text-muted-foreground bg-hover" },
-  favorite_content: { label: "Favorited", icon: Star, color: "text-warning bg-hover" },
+const TABS = [["general", "General"], ["security", "Sign-in"], ["plan", "Plan and usage"], ["data", "Your data"]];
+// Names used by older links.
+const OLD: Record<string, string> = { account: "general", overview: "plan", billing: "plan", activity: "data" };
+
+const DONE: Record<string, string> = {
+  add_content: "Saved", edit_content: "Changed", delete_content: "Deleted", share_content: "Shared", favorite_content: "Added to favorites",
 };
 
-const PLAN_PRICES: Record<string, string> = {
-  free: "$0",
-  premium: "$29",
-  pro: "$99",
+/** Runs something, says how it went, and tells whether it is still running. */
+function useAction() {
+  const [busy, setBusy] = useState(false);
+  const run = async (work: () => Promise<unknown>, success?: string) => {
+    setBusy(true);
+    try {
+      await work();
+      if (success) toast.success(success);
+      return true;
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "That didn't work. Try again.");
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  };
+  return { busy, run };
+}
+
+const Section: React.FC<{ title: string; hint?: string; children: React.ReactNode }> = ({ title, hint, children }) => (
+  <section aria-label={title} className="grid gap-4 border-t border-border py-8 first:border-0 first:pt-0 md:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)] md:gap-10">
+    <div className="space-y-1">
+      <h2 className="text-lg">{title}</h2>
+      {hint && <p className="max-w-[40ch] text-muted-foreground">{hint}</p>}
+    </div>
+    <div className="min-w-0">{children}</div>
+  </section>
+);
+
+const Field: React.FC<React.ComponentProps<typeof Input> & { id: string; label: string }> = ({ label, ...input }) => (
+  <div className="space-y-2">
+    <Label htmlFor={input.id}>{label}</Label>
+    <Input {...input} />
+  </div>
+);
+
+const General: React.FC = () => {
+  const { user, refreshProfile } = useAuth();
+  const [name, setName] = useState(user?.name ?? "");
+  const saving = useAction();
+  const language = useAction();
+  useEffect(() => setName(user?.name ?? ""), [user?.name]);
+  const save = async (changes: Parameters<typeof userApi.updateProfile>[0]) => {
+    await userApi.updateProfile(changes);
+    await refreshProfile();
+  };
+  return (
+    <>
+      <Section title="Theme"><ThemeChoice /></Section>
+      <Section title="Your name" hint="Shown to people you share something with.">
+        <form
+          className="max-w-md space-y-4"
+          onSubmit={(e) => { e.preventDefault(); void saving.run(() => save({ name: name.trim() }), "Name saved"); }}
+        >
+          <Field id="name" label="Name" value={name} maxLength={100} required onChange={(e) => setName(e.target.value)} />
+          <Button type="submit" variant="outline" disabled={saving.busy || !name.trim() || name.trim() === user?.name}>Save name</Button>
+        </form>
+      </Section>
+      <Section title="Language of answers" hint="For AI answers and new summaries. You can ask in any language.">
+        <Label htmlFor="answer-language" className="sr-only">Answer in</Label>
+        <LanguageSelect
+          id="answer-language"
+          className="block h-10 w-full max-w-md"
+          value={user?.language ?? ""}
+          automatic="The language I ask in"
+          disabled={language.busy}
+          onChange={(code) => void language.run(() => save({ language: code || null }), "Language saved")}
+        />
+      </Section>
+    </>
+  );
 };
+
+const Security: React.FC = () => {
+  const { user, acceptToken, logoutAll } = useAuth();
+  const navigate = useNavigate();
+  const [current, setCurrent] = useState("");
+  const [next, setNext] = useState("");
+  const [asking, setAsking] = useState(false);
+  const password = useAction();
+  const everywhere = useAction();
+  const has = Boolean(user?.hasPassword);
+  const tooLong = new TextEncoder().encode(next).length > 72;
+
+  const change = async () => {
+    const ok = await password.run(async () => {
+      const { token } = await authApi.changePassword(has ? { currentPassword: current, newPassword: next } : { newPassword: next });
+      await acceptToken(token);
+    }, has ? "Password changed. Other devices are signed out." : "Password added");
+    if (ok) { setCurrent(""); setNext(""); }
+  };
+
+  return (
+    <>
+      <Section title="Email"><p className="break-words">{user?.email}</p>
+        {Boolean(user?.providers?.length) && <p className="capitalize text-muted-foreground">Also signs in with {user?.providers?.join(" and ")}</p>}
+      </Section>
+      <Section title={has ? "Password" : "Add a password"} hint={has ? "Changing it signs out your other devices." : "So you can also sign in with your email address."}>
+        <form className="max-w-md space-y-4" onSubmit={(e) => { e.preventDefault(); void change(); }}>
+          {has && <Field id="current-password" label="Current password" type="password" autoComplete="current-password" required value={current} onChange={(e) => setCurrent(e.target.value)} />}
+          <Field id="new-password" label="New password" type="password" autoComplete="new-password" minLength={8} required aria-describedby="password-rule" value={next} onChange={(e) => setNext(e.target.value)} />
+          <p id="password-rule" className={cn("text-sm", tooLong ? "text-destructive" : "text-muted-foreground")}>{tooLong ? "This is too long. Use at most 72 characters." : "At least 8 characters."}</p>
+          <Button type="submit" variant="outline" disabled={password.busy || tooLong}>
+            {password.busy && <Loader2 className="h-4 w-4 animate-spin" />} {has ? "Change password" : "Add password"}
+          </Button>
+        </form>
+      </Section>
+      <Section title="Devices" hint="If you lost a device or used a shared computer.">
+        <Button variant="outline" onClick={() => setAsking(true)}>Sign out everywhere</Button>
+      </Section>
+      <ConfirmDialog
+        open={asking}
+        onOpenChange={setAsking}
+        title="Sign out everywhere?"
+        description="Every device is signed out at once, including this one."
+        confirmLabel="Sign out everywhere"
+        loading={everywhere.busy}
+        onConfirm={() => void everywhere.run(async () => { await logoutAll(); navigate("/login", { replace: true }); })}
+      />
+    </>
+  );
+};
+
+const Plan: React.FC = () => {
+  const { user } = useAuth();
+  const portal = useAction();
+  const stats = useQuery({ queryKey: ["user-stats"], queryFn: async () => (await userApi.stats()).data });
+  const plan = user?.plan ?? "free";
+  const limit = user?.contentLimit;
+  const used = stats.data?.totalContents ?? 0;
+  const { subscription } = user ?? {};
+  return (
+    <>
+      <Section title="Your plan">
+        <p className="text-2xl font-semibold capitalize">{plan}</p>
+        {subscription?.currentPeriodEnd && <p className="text-muted-foreground">Renews {formatDate(subscription.currentPeriodEnd)}</p>}
+        <div className="mt-4 flex flex-wrap gap-2">
+          <Button variant="outline" asChild><Link to="/pricing">{plan === "free" ? "See plans" : "Compare plans"}</Link></Button>
+          {subscription && plan !== "free" && (
+            <Button
+              variant="outline"
+              disabled={portal.busy}
+              onClick={() => void portal.run(async () => {
+                window.location.href = (await billingApi.customerPortal(`${window.location.origin}/settings?tab=plan`)).url;
+              })}
+            >
+              Invoices and payment
+            </Button>
+          )}
+        </div>
+      </Section>
+      <Section title="What you use">
+        {stats.isError ? <PageState error={stats.error} onRetry={() => void stats.refetch()} /> : !stats.data ? <PageState /> : (
+          <div className="max-w-md space-y-5">
+            <div className="space-y-2">
+              <p><strong className="font-semibold tabular-nums">{used}</strong> {limit ? `of ${limit} items` : `item${used === 1 ? "" : "s"}`}</p>
+              {limit && (
+                <div role="progressbar" aria-label="Items used" aria-valuenow={used} aria-valuemin={0} aria-valuemax={limit} className="h-2 overflow-hidden rounded-full bg-hover">
+                  <div className="h-full rounded-full bg-foreground" style={{ width: `${Math.min(100, (used / limit) * 100)}%` }} />
+                </div>
+              )}
+            </div>
+            <p className="text-muted-foreground">{formatBytes(stats.data.storageBytes)} of uploaded files</p>
+          </div>
+        )}
+      </Section>
+    </>
+  );
+};
+
+const Data: React.FC = () => {
+  const { user, logout } = useAuth();
+  const exporting = useAction();
+  const deleting = useAction();
+  const [open, setOpen] = useState(false);
+  const [password, setPassword] = useState("");
+  const activity = useQuery({ queryKey: ["user-activity"], queryFn: async () => (await userApi.activity()).data });
+  const remove = () => deleting.run(async () => {
+    await userApi.deleteAccount(user?.hasPassword ? password : undefined);
+    logout();
+    // A full load, so nothing of the account stays in memory.
+    window.location.assign("/");
+  });
+  return (
+    <>
+      <Section title="Take it with you" hint="Details, highlights, summaries, notebooks and chats in one file. Download uploaded files from each item.">
+        <Button
+          variant="outline"
+          disabled={exporting.busy}
+          onClick={() => void exporting.run(async () => {
+            const { blob, filename } = await userApi.exportData();
+            triggerBrowserDownload(blob, filename || "second-brain-export.json");
+          })}
+        >
+          {exporting.busy && <Loader2 className="h-4 w-4 animate-spin" />} Export my data
+        </Button>
+      </Section>
+      <Section title="What happened lately">
+        {activity.isError ? <PageState error={activity.error} onRetry={() => void activity.refetch()} /> : !activity.data ? <PageState /> : !activity.data.length ? (
+          <p className="text-muted-foreground">Nothing yet.</p>
+        ) : (
+          <ul className="divide-y divide-border border-y border-border">
+            {activity.data.map((entry) => (
+              <li key={entry._id} className="flex items-baseline gap-3 py-2.5">
+                <span className="min-w-0 flex-1 truncate"><span className="text-muted-foreground">{DONE[entry.action] ?? "Changed"}</span> {entry.title || "an item"}</span>
+                <span className="shrink-0 text-sm text-subtle-foreground">{formatRelativeTime(entry.createdAt)}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Section>
+      <Section title="Delete your account" hint="Everything you saved is removed for good, and any plan is cancelled.">
+        <Button variant="outline" className="text-destructive hover:text-destructive" onClick={() => { setPassword(""); setOpen(true); }}>Delete my account</Button>
+      </Section>
+      <Dialog open={open} onOpenChange={(now) => !deleting.busy && setOpen(now)}>
+        <DialogContent>
+          <form onSubmit={(e) => { e.preventDefault(); void remove(); }} className="space-y-5">
+            <DialogHeader>
+              <DialogTitle>Delete your account?</DialogTitle>
+              <DialogDescription>Your items, highlights, notebooks and chats are removed for good. This can&apos;t be undone.</DialogDescription>
+            </DialogHeader>
+            {user?.hasPassword && <Field id="delete-password" label="Your password" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />}
+            <DialogFooter className="gap-2">
+              <Button type="button" variant="outline" disabled={deleting.busy} onClick={() => setOpen(false)}>Cancel</Button>
+              <Button type="submit" variant="destructive" disabled={deleting.busy}>{deleting.busy && <Loader2 className="h-4 w-4 animate-spin" />} Delete everything</Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+};
+
+const PAGES: Record<string, React.FC> = { general: General, security: Security, plan: Plan, data: Data };
 
 const Settings: React.FC = () => {
-  const navigate = useNavigate();
-  const [searchParams, setSearchParams] = useSearchParams();
-  const queryClient = useQueryClient();
-  const { user, refreshProfile, acceptToken, logout, logoutAll } = useAuth();
+  const [params, setParams] = useSearchParams();
+  const { refreshProfile } = useAuth();
+  const asked = params.get("tab") ?? "general";
+  const tab = OLD[asked] ?? (PAGES[asked] ? asked : "general");
+  const [paid] = useState(params.get("checkout") === "success");
+  const Page = PAGES[tab];
 
-  const initialTab = searchParams.get("tab") || "overview";
-  const [tab, setTab] = useState(
-    ["overview", "account", "activity", "billing"].includes(initialTab) ? initialTab : "overview",
-  );
-  const [checkoutBanner, setCheckoutBanner] = useState(searchParams.get("checkout") === "success");
-
-  // Profile form
-  const [displayName, setDisplayName] = useState(user?.name || "");
-  const [savingProfile, setSavingProfile] = useState(false);
-
-  const [savingLanguage, setSavingLanguage] = useState(false);
-
-  // Password form
-  const [currentPassword, setCurrentPassword] = useState("");
-  const [newPassword, setNewPassword] = useState("");
-  const [confirmNewPassword, setConfirmNewPassword] = useState("");
-  const [savingPassword, setSavingPassword] = useState(false);
-
-  // Billing & export
-  const [openingPortal, setOpeningPortal] = useState(false);
-  const [exporting, setExporting] = useState(false);
-
-  // Destructive confirmations
-  const [logoutAllOpen, setLogoutAllOpen] = useState(false);
-  const [logoutAllBusy, setLogoutAllBusy] = useState(false);
-  const [deleteOpen, setDeleteOpen] = useState(false);
-  const [deletePassword, setDeletePassword] = useState("");
-  const [deleteBusy, setDeleteBusy] = useState(false);
-
+  // Stripe tells the server a few seconds after it sends the person back here.
   useEffect(() => {
-    setDisplayName(user?.name || "");
-  }, [user?.name]);
-
-  // Re-poll profile after Stripe Checkout return (webhook may arrive shortly after redirect)
-  useEffect(() => {
-    if (searchParams.get("checkout") !== "success") return;
-    setCheckoutBanner(true);
-    let attempts = 0;
-    const poll = window.setInterval(async () => {
-      attempts += 1;
-      await refreshProfile();
-      if (attempts >= 5) {
-        window.clearInterval(poll);
-      }
+    if (!paid) return;
+    setParams({ tab: "plan" }, { replace: true });
+    let left = 5;
+    const timer = window.setInterval(() => {
+      void refreshProfile();
+      left -= 1;
+      if (!left) window.clearInterval(timer);
     }, 2500);
-    // Clean URL param without dropping banner immediately
-    const next = new URLSearchParams(searchParams);
-    next.delete("checkout");
-    setSearchParams(next, { replace: true });
-    return () => window.clearInterval(poll);
+    return () => window.clearInterval(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const statsQuery = useQuery({
-    queryKey: ["user-stats"],
-    queryFn: async () => (await userApi.stats()).data,
-  });
-
-  const activityQuery = useQuery({
-    queryKey: ["user-activity"],
-    queryFn: async () => (await userApi.activity()).data,
-  });
-
-  const stats = statsQuery.data;
-  const activities = activityQuery.data ?? [];
-  const hasPassword = Boolean(user?.hasPassword);
-
-  const handleLanguage = async (language: string) => {
-    setSavingLanguage(true);
-    try {
-      await userApi.updateProfile({ language: language || null });
-      await refreshProfile();
-      toast.success("Language saved");
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Could not save the language.");
-    } finally {
-      setSavingLanguage(false);
-    }
-  };
-
-  const handleSaveProfile = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const trimmed = displayName.trim();
-    if (!trimmed) {
-      toast.error("Name cannot be empty");
-      return;
-    }
-    setSavingProfile(true);
-    try {
-      await userApi.updateProfile({ name: trimmed });
-      await refreshProfile();
-      toast.success("Profile updated");
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Could not update profile.");
-    } finally {
-      setSavingProfile(false);
-    }
-  };
-
-  const handleChangePassword = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (newPassword.length < 8) {
-      toast.error("New password must be at least 8 characters.");
-      return;
-    }
-    if (new TextEncoder().encode(newPassword).length > 72) {
-      toast.error("Password must be at most 72 bytes.");
-      return;
-    }
-    if (newPassword !== confirmNewPassword) {
-      toast.error("New passwords do not match.");
-      return;
-    }
-    setSavingPassword(true);
-    try {
-      const payload = hasPassword
-        ? { currentPassword, newPassword }
-        : { newPassword };
-      const res = await authApi.changePassword(payload);
-      await acceptToken(res.token);
-      setCurrentPassword("");
-      setNewPassword("");
-      setConfirmNewPassword("");
-      toast.success(
-        hasPassword
-          ? "Password updated. Other sessions have been signed out."
-          : "Password added. You can now sign in with email or OAuth.",
-      );
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Could not update password.");
-    } finally {
-      setSavingPassword(false);
-    }
-  };
-
-  const handleOpenPortal = async () => {
-    setOpeningPortal(true);
-    try {
-      const res = await billingApi.customerPortal(`${window.location.origin}/settings?tab=billing`);
-      window.location.href = res.url;
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Billing portal is not available.");
-    } finally {
-      setOpeningPortal(false);
-    }
-  };
-
-  const handleExport = async () => {
-    setExporting(true);
-    try {
-      const { blob, filename } = await userApi.exportData();
-      triggerBrowserDownload(blob, filename || "second-brain-export.json");
-      toast.success("Export downloaded (metadata JSON)");
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Export failed.");
-    } finally {
-      setExporting(false);
-    }
-  };
-
-  const handleLogoutAll = async () => {
-    setLogoutAllBusy(true);
-    try {
-      await logoutAll();
-      toast.success("Signed out from all devices");
-      navigate("/login", { replace: true });
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Could not revoke sessions.");
-    } finally {
-      setLogoutAllBusy(false);
-      setLogoutAllOpen(false);
-    }
-  };
-
-  const handleDeleteAccount = async () => {
-    if (hasPassword && !deletePassword) {
-      toast.error("Please enter your password to confirm deletion.");
-      return;
-    }
-    setDeleteBusy(true);
-    try {
-      await userApi.deleteAccount(hasPassword ? deletePassword : undefined);
-      queryClient.clear();
-      logout();
-      toast.success("Your account has been permanently deleted");
-      navigate("/", { replace: true });
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Could not delete account.");
-    } finally {
-      setDeleteBusy(false);
-    }
-  };
-
-  const activePlan = user?.plan || "free";
-
   return (
-    <div className="space-y-6 pb-10">
-      <div>
-        <h1 className="text-2xl font-semibold sm:text-3xl">Settings</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Manage your profile, security, activity log, subscription, and data.
-        </p>
-      </div>
-
-      {checkoutBanner && (
-        <div className="flex items-start gap-3 rounded-xl border border-border bg-hover p-4 text-sm text-success">
-          <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0" />
-          <div className="flex-1">
-            <p className="font-semibold">Checkout completed</p>
-            <p className="text-xs text-success">
-              Your plan updates automatically once Stripe confirms the webhook (usually a few seconds).
-            </p>
-          </div>
-          <Button variant="ghost" size="sm" onClick={() => setCheckoutBanner(false)}>
-            Dismiss
-          </Button>
-        </div>
-      )}
-
-      <div className="grid gap-6 lg:grid-cols-12">
-        {/* Profile Summary Card */}
-        <Card className="h-fit border-border bg-card lg:col-span-3">
-          <CardContent className="flex flex-col items-center p-6 text-center">
-            <Avatar className="h-20 w-20 border-2 border-border-strong">
-              {user?.avatar && <AvatarImage src={user.avatar} alt={user.name} />}
-              <AvatarFallback className="bg-button text-2xl font-semibold text-button-foreground">
-                {getInitials(user?.name, user?.email)}
-              </AvatarFallback>
-            </Avatar>
-            <h2 className="mt-4 text-lg font-semibold text-foreground">{user?.name || "User"}</h2>
-            <p className="mt-0.5 break-all text-xs text-muted-foreground">{user?.email}</p>
-            <Badge className="mt-3 bg-button capitalize text-button-foreground">
-              {activePlan} plan
-            </Badge>
-            {user?.providers && user.providers.length > 0 && (
-              <div className="mt-3 flex flex-wrap justify-center gap-1.5">
-                {user.providers.map((p) => (
-                  <Badge key={p} variant="outline" className="text-xs capitalize">
-                    {p} linked
-                  </Badge>
-                ))}
-              </div>
+    <div className="mx-auto max-w-4xl space-y-8 pb-12">
+      <h1 className="text-3xl">Settings</h1>
+      <nav aria-label="Settings" className="-mx-4 flex gap-1 overflow-x-auto border-b border-border px-4 sm:mx-0 sm:px-0">
+        {TABS.map(([id, label]) => (
+          <Link
+            key={id}
+            to={`/settings?tab=${id}`}
+            replace
+            aria-current={tab === id ? "page" : undefined}
+            className={cn(
+              "-mb-px shrink-0 whitespace-nowrap border-b-2 px-3 py-2.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+              tab === id ? "border-foreground font-medium text-foreground" : "border-transparent text-muted-foreground hover:text-foreground",
             )}
-          </CardContent>
-        </Card>
-
-        {/* Tabbed Content */}
-        <div className="lg:col-span-9">
-          <Tabs value={tab} onValueChange={setTab} className="w-full">
-            <TabsList className="grid w-full grid-cols-2 gap-1 bg-hover p-1 sm:grid-cols-4 h-auto">
-              <TabsTrigger value="overview" className="gap-1.5 text-xs sm:text-sm">
-                <User className="h-3.5 w-3.5" /> Overview
-              </TabsTrigger>
-              <TabsTrigger value="account" className="gap-1.5 text-xs sm:text-sm">
-                <Shield className="h-3.5 w-3.5" /> Account
-              </TabsTrigger>
-              <TabsTrigger value="activity" className="gap-1.5 text-xs sm:text-sm">
-                <Activity className="h-3.5 w-3.5" /> Activity
-              </TabsTrigger>
-              <TabsTrigger value="billing" className="gap-1.5 text-xs sm:text-sm">
-                <CreditCard className="h-3.5 w-3.5" /> Billing &amp; Data
-              </TabsTrigger>
-            </TabsList>
-
-            {/* OVERVIEW TAB */}
-            <TabsContent value="overview" className="mt-5 space-y-5">
-              <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-                {[
-                  { label: "Total Items", value: stats?.totalContents, icon: Library },
-                  { label: "Favorites", value: stats?.favorites, icon: Star },
-                  { label: "Shared", value: stats?.shared, icon: Share2 },
-                  { label: "Storage", value: stats ? formatBytes(stats.storageBytes) : null, icon: HardDrive },
-                ].map((stat) => (
-                  <Card key={stat.label} className="border-border bg-card">
-                    <CardHeader className="flex flex-row items-center justify-between pb-2">
-                      <CardTitle className="text-xs font-medium text-muted-foreground">
-                        {stat.label}
-                      </CardTitle>
-                      <stat.icon className="h-4 w-4 text-primary" />
-                    </CardHeader>
-                    <CardContent>
-                      {statsQuery.isLoading ? (
-                        <Skeleton className="h-7 w-14" />
-                      ) : (
-                        <p className="text-2xl font-semibold tabular-nums">{stat.value ?? 0}</p>
-                      )}
-                    </CardContent>
-                  </Card>
-                ))}
-              </div>
-
-              <div className="grid gap-5 md:grid-cols-2">
-                <Card className="border-border bg-card">
-                  <CardHeader>
-                    <CardTitle className="text-base">Top Content Types</CardTitle>
-                    <CardDescription>Distribution across your library</CardDescription>
-                  </CardHeader>
-                  <CardContent className="space-y-3">
-                    {!stats || stats.types.length === 0 ? (
-                      <p className="text-xs text-muted-foreground">No content added yet.</p>
-                    ) : (
-                      stats.types.map((row) => (
-                        <div key={row.name} className="flex items-center justify-between text-sm">
-                          <span className="font-mono text-xs text-foreground">{row.name}</span>
-                          <Badge variant="secondary" className="tabular-nums">{row.count}</Badge>
-                        </div>
-                      ))
-                    )}
-                  </CardContent>
-                </Card>
-
-                <Card className="border-border bg-card">
-                  <CardHeader>
-                    <CardTitle className="text-base">Popular Tags</CardTitle>
-                    <CardDescription>Click a tag to filter your library</CardDescription>
-                  </CardHeader>
-                  <CardContent>
-                    {!stats || stats.tags.length === 0 ? (
-                      <p className="text-xs text-muted-foreground">No tags created yet.</p>
-                    ) : (
-                      <div className="flex flex-wrap gap-2">
-                        {stats.tags.map((tag) => (
-                          <Link
-                            key={tag.name}
-                            to={`/library?tag=${encodeURIComponent(tag.name)}`}
-                            className="inline-flex items-center gap-1.5 rounded-md border border-border bg-hover px-2.5 py-1 text-xs transition-colors hover:border-border-strong hover:bg-primary-subtle hover:text-primary"
-                          >
-                            <span>#{tag.name}</span>
-                            <span className="tabular-nums text-xs opacity-75">{tag.count}</span>
-                          </Link>
-                        ))}
-                      </div>
-                    )}
-                  </CardContent>
-                </Card>
-              </div>
-            </TabsContent>
-
-            {/* ACCOUNT & SECURITY TAB */}
-            <TabsContent value="account" className="mt-5 space-y-5">
-              <Card className="border-border bg-card">
-                <CardHeader>
-                  <CardTitle className="text-base">Profile details</CardTitle>
-                  <CardDescription>Update how your name appears across Second Brain.</CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <form onSubmit={handleSaveProfile} className="space-y-4">
-                    <div className="space-y-2">
-                      <Label htmlFor="settings-name">Display name</Label>
-                      <Input
-                        id="settings-name"
-                        value={displayName}
-                        onChange={(e) => setDisplayName(e.target.value)}
-                        maxLength={100}
-                        required
-                      />
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="settings-email">Email</Label>
-                      <Input id="settings-email" value={user?.email || ""} disabled />
-                    </div>
-                    <Button type="submit" disabled={savingProfile}>
-                      {savingProfile && <Loader2 className="h-4 w-4 animate-spin" />}
-                      Save profile
-                    </Button>
-                  </form>
-                </CardContent>
-              </Card>
-
-              <Card className="border-border bg-card">
-                <CardHeader>
-                  <CardTitle className="text-base">Answer language</CardTitle>
-                  <CardDescription>For AI answers and new summaries. You can always ask in any language.</CardDescription>
-                </CardHeader>
-                <CardContent className="space-y-2">
-                  <Label htmlFor="answer-language">Answer in</Label>
-                  <LanguageSelect
-                    id="answer-language"
-                    className="block w-full max-w-sm"
-                    value={user?.language ?? ""}
-                    automatic="The language I ask in"
-                    disabled={savingLanguage}
-                    onChange={(language) => void handleLanguage(language)}
-                  />
-                </CardContent>
-              </Card>
-
-              <Card className="border-border bg-card">
-                <CardHeader>
-                  <CardTitle className="text-base">
-                    {hasPassword ? "Change password" : "Set a password"}
-                  </CardTitle>
-                  <CardDescription>
-                    {hasPassword
-                      ? "Updating your password signs out all other sessions automatically."
-                      : "Your account currently signs in with single sign-on. Add a password so you can also sign in with email."}
-                  </CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <form onSubmit={handleChangePassword} className="space-y-4">
-                    {hasPassword && (
-                      <div className="space-y-2">
-                        <Label htmlFor="current-password">Current password</Label>
-                        <Input
-                          id="current-password"
-                          type="password"
-                          autoComplete="current-password"
-                          value={currentPassword}
-                          onChange={(e) => setCurrentPassword(e.target.value)}
-                          required
-                        />
-                      </div>
-                    )}
-                    <div className="grid gap-4 sm:grid-cols-2">
-                      <div className="space-y-2">
-                        <Label htmlFor="new-password">New password (min. 8 chars)</Label>
-                        <Input
-                          id="new-password"
-                          type="password"
-                          autoComplete="new-password"
-                          minLength={8}
-                          value={newPassword}
-                          onChange={(e) => setNewPassword(e.target.value)}
-                          required
-                        />
-                      </div>
-                      <div className="space-y-2">
-                        <Label htmlFor="confirm-new-password">Confirm new password</Label>
-                        <Input
-                          id="confirm-new-password"
-                          type="password"
-                          autoComplete="new-password"
-                          minLength={8}
-                          value={confirmNewPassword}
-                          onChange={(e) => setConfirmNewPassword(e.target.value)}
-                          required
-                        />
-                      </div>
-                    </div>
-                    <Button type="submit" variant="outline" disabled={savingPassword}>
-                      {savingPassword && <Loader2 className="h-4 w-4 animate-spin" />}
-                      {hasPassword ? "Update password" : "Add password"}
-                    </Button>
-                  </form>
-                </CardContent>
-              </Card>
-
-              <Card className="border-border bg-card">
-                <CardHeader>
-                  <CardTitle className="text-base">Active sessions</CardTitle>
-                  <CardDescription>
-                    Revoke every existing token across browsers and devices.
-                  </CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <Button variant="outline" onClick={() => setLogoutAllOpen(true)}>
-                    <LogOut className="h-4 w-4" />
-                    Sign out everywhere
-                  </Button>
-                </CardContent>
-              </Card>
-            </TabsContent>
-
-            {/* ACTIVITY TAB */}
-            <TabsContent value="activity" className="mt-5">
-              <Card className="border-border bg-card">
-                <CardHeader>
-                  <CardTitle className="text-base">Recent activity</CardTitle>
-                  <CardDescription>Latest 20 actions on your account</CardDescription>
-                </CardHeader>
-                <CardContent>
-                  {activityQuery.isLoading ? (
-                    <div className="space-y-2.5">
-                      {Array.from({ length: 5 }).map((_, i) => (
-                        <Skeleton key={i} className="h-12 rounded-lg" />
-                      ))}
-                    </div>
-                  ) : activities.length === 0 ? (
-                    <p className="rounded-lg border border-dashed border-border p-8 text-center text-sm text-muted-foreground">
-                      No activity recorded yet.
-                    </p>
-                  ) : (
-                    <ul className="divide-y divide-border/70">
-                      {activities.map((entry) => {
-                        const meta = ACTION_META[entry.action] || ACTION_META.edit_content;
-                        const Icon = meta.icon;
-                        return (
-                          <li key={entry._id} className="flex items-center justify-between gap-3 py-3">
-                            <div className="flex min-w-0 items-center gap-3">
-                              <span className={cn("flex h-8 w-8 shrink-0 items-center justify-center rounded-lg", meta.color)}>
-                                <Icon className="h-4 w-4" />
-                              </span>
-                              <div className="min-w-0">
-                                <p className="truncate text-sm">
-                                  <span className="font-medium text-foreground">{meta.label}</span>{" "}
-                                  <span className="text-muted-foreground">{entry.title || "an item"}</span>
-                                </p>
-                                <p className="text-xs text-muted-foreground">
-                                  {formatDate(entry.createdAt)}
-                                </p>
-                              </div>
-                            </div>
-                            <span className="shrink-0 text-xs text-muted-foreground">
-                              {formatRelativeTime(entry.createdAt)}
-                            </span>
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  )}
-                </CardContent>
-              </Card>
-            </TabsContent>
-
-            {/* BILLING & DATA TAB */}
-            <TabsContent value="billing" className="mt-5 space-y-5">
-              <Card className="border-border bg-card">
-                <CardHeader>
-                  <CardTitle className="flex items-center gap-2 text-base">
-                    <CreditCard className="h-4 w-4 text-primary" />
-                    Subscription
-                  </CardTitle>
-                  <CardDescription>Manage your Second Brain plan and invoices via Stripe.</CardDescription>
-                </CardHeader>
-                <CardContent className="space-y-4">
-                  <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-border bg-hover p-4">
-                    <div>
-                      <p className="text-base font-semibold capitalize">{activePlan} Plan</p>
-                      <p className="text-xs text-muted-foreground">
-                        {user?.contentLimit === null
-                          ? "Unlimited items"
-                          : `Up to ${user?.contentLimit ?? 50} items`}
-                        {user?.subscription?.currentPeriodEnd
-                          ? ` · Renews ${formatDate(user.subscription.currentPeriodEnd)}`
-                          : ""}
-                      </p>
-                    </div>
-                    <div className="text-right">
-                      <p className="text-2xl font-semibold">{PLAN_PRICES[activePlan] || "$0"}</p>
-                      <p className="text-xs text-muted-foreground">
-                        {user?.subscription?.status || "active"}
-                      </p>
-                    </div>
-                  </div>
-                  <div className="flex flex-wrap gap-2.5">
-                    <Link to="/pricing">
-                      <Button>
-                        {activePlan === "free" ? "Upgrade Plan" : "Compare Plans"}
-                      </Button>
-                    </Link>
-                    {user?.subscription && activePlan !== "free" && (
-                      <Button variant="outline" disabled={openingPortal} onClick={handleOpenPortal}>
-                        {openingPortal ? (
-                          <Loader2 className="h-4 w-4 animate-spin" />
-                        ) : (
-                          <ExternalLink className="h-4 w-4" />
-                        )}
-                        Manage in Stripe
-                      </Button>
-                    )}
-                  </div>
-                </CardContent>
-              </Card>
-
-              <Card className="border-destructive bg-card">
-                <CardHeader>
-                  <CardTitle className="flex items-center gap-2 text-base text-destructive">
-                    <Shield className="h-4 w-4" />
-                    Data export &amp; Danger Zone
-                  </CardTitle>
-                  <CardDescription>
-                    Export includes your folders, activity, and content metadata (uploaded binary files are not bundled in JSON).
-                  </CardDescription>
-                </CardHeader>
-                <CardContent className="space-y-4">
-                  <Button variant="outline" className="w-full justify-start sm:w-auto" disabled={exporting} onClick={handleExport}>
-                    {exporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
-                    Export metadata JSON
-                  </Button>
-                  <Separator />
-                  <Button
-                    variant="destructive"
-                    className="w-full justify-start sm:w-auto"
-                    onClick={() => {
-                      setDeletePassword("");
-                      setDeleteOpen(true);
-                    }}
-                  >
-                    <Trash2 className="h-4 w-4" />
-                    Delete account permanently
-                  </Button>
-                </CardContent>
-              </Card>
-            </TabsContent>
-          </Tabs>
-        </div>
-      </div>
-
-      {/* Logout everywhere confirm */}
-      <ConfirmDialog
-        open={logoutAllOpen}
-        onOpenChange={setLogoutAllOpen}
-        title="Sign out from all devices?"
-        description="Every active token across browsers and devices will stop working immediately, including this one."
-        confirmLabel="Sign out everywhere"
-        destructive
-        loading={logoutAllBusy}
-        onConfirm={handleLogoutAll}
-      />
-
-      {/* Permanent Account Delete Dialog */}
-      <AlertDialog open={deleteOpen} onOpenChange={(next) => !deleteBusy && setDeleteOpen(next)}>
-        <AlertDialogContent className="border-border bg-card">
-          <AlertDialogHeader>
-            <AlertDialogTitle>Delete your account permanently?</AlertDialogTitle>
-            <AlertDialogDescription>
-              This deletes your profile, folders, activity log, everything you saved, and cancels any active Stripe subscription. This action cannot be undone.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          {hasPassword && (
-            <div className="space-y-2 py-2">
-              <Label htmlFor="delete-confirm-password">Password</Label>
-              <Input
-                id="delete-confirm-password"
-                type="password"
-                autoComplete="current-password"
-                placeholder="Enter your password to confirm"
-                value={deletePassword}
-                onChange={(e) => setDeletePassword(e.target.value)}
-                required
-              />
-            </div>
-          )}
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={deleteBusy}>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              disabled={deleteBusy}
-              onClick={(e) => {
-                e.preventDefault();
-                void handleDeleteAccount();
-              }}
-              className="bg-destructive text-background hover:bg-hover"
-            >
-              {deleteBusy && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />}
-              Delete permanently
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+          >
+            {label}
+          </Link>
+        ))}
+      </nav>
+      {paid && <p role="status" className="rounded-lg border border-border bg-card p-4">Thank you. Your plan changes here within a few seconds.</p>}
+      <div><Page key={tab} /></div>
+      <p className="text-sm text-subtle-foreground">This version was built on {new Date(__BUILT_AT__).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}.</p>
     </div>
   );
 };

@@ -1,47 +1,37 @@
 import React from "react";
-import { AlertTriangle, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
-interface State {
-  hasError: boolean;
-  message: string;
+interface Props {
+  children: React.ReactNode;
+  /** A new value clears the error, for example the address of the page. */
+  resetKey?: string;
 }
 
-export class ErrorBoundary extends React.Component<{ children: React.ReactNode }, State> {
-  state: State = { hasError: false, message: "" };
+/** Keeps a fault in one part from taking the rest with it. */
+export class ErrorBoundary extends React.Component<Props, { error: Error | null }> {
+  state = { error: null as Error | null };
 
-  static getDerivedStateFromError(error: Error): State {
-    return { hasError: true, message: error.message || "Unexpected rendering error." };
+  static getDerivedStateFromError(error: Error) {
+    return { error };
   }
 
   componentDidCatch(error: Error) {
-    console.error("Unhandled UI error:", error);
+    console.error("This page failed:", error);
+  }
+
+  componentDidUpdate(before: Props) {
+    if (this.state.error && before.resetKey !== this.props.resetKey) this.setState({ error: null });
   }
 
   render() {
-    if (this.state.hasError) {
-      return (
-        <div className="flex min-h-screen items-center justify-center bg-background p-6">
-          <div className="surface-card max-w-md p-8 text-center">
-            <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-xl border border-destructive bg-hover text-destructive">
-              <AlertTriangle className="h-6 w-6" />
-            </div>
-            <h1 className="mb-2 text-xl font-semibold">Something went wrong</h1>
-            <p className="mb-6 text-sm text-muted-foreground">{this.state.message}</p>
-            <Button
-             
-              onClick={() => {
-                this.setState({ hasError: false, message: "" });
-                window.location.href = "/dashboard";
-              }}
-            >
-              <RotateCcw className="h-4 w-4" />
-              Reload workspace
-            </Button>
-          </div>
-        </div>
-      );
-    }
-    return this.props.children;
+    if (!this.state.error) return this.props.children;
+    return (
+      <div role="alert" className="mx-auto max-w-prose space-y-4 px-5 py-16">
+        <h1 className="text-3xl">This page could not be shown.</h1>
+        <p className="text-muted-foreground">What you saved is safe. Loading the page again usually helps.</p>
+        <p className="break-words font-mono text-sm text-subtle-foreground">{this.state.error.message}</p>
+        <Button onClick={() => window.location.reload()}>Load it again</Button>
+      </div>
+    );
   }
 }
