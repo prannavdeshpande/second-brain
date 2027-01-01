@@ -54,7 +54,7 @@ const Page: React.FC<{ pdf: PDFDocumentProxy; number: number; width: number }> =
       role="img"
       aria-label={`Page ${number}`}
       style={{ width, height: width * ratio }}
-      className="block bg-white shadow-sm"
+      className="block bg-white"
     />
   );
 };

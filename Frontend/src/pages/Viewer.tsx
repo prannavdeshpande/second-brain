@@ -37,7 +37,7 @@ const OpenedLink: React.FC<{ item: ContentItem; link: string }> = ({ item, link 
         </p>
       )}
       <section aria-label="Text" className="space-y-2">
-        {embed && <h2 className="text-lg font-bold">What was read from it</h2>}
+        {embed && <h2 className="text-lg font-semibold">What was read from it</h2>}
         {/* Notes on a video and shared chats are written by AI, with its formatting. */}
         <ItemText item={item} written={item.contentType === "youtube" || isSharedChat(link)} />
       </section>
@@ -85,8 +85,8 @@ const Viewer: React.FC = () => {
         </div>
         {item?.isOwner && (
           <Button variant="ghost" size="sm" asChild>
-            <Link to={`/library/${id}`} aria-label="Distill">
-              <Highlighter className="h-4 w-4" /> <span className="hidden sm:inline">Distill</span>
+            <Link to={`/library/${id}`} aria-label="Highlight">
+              <Highlighter className="h-4 w-4" /> <span className="hidden sm:inline">Highlight</span>
             </Link>
           </Button>
         )}
@@ -111,7 +111,7 @@ const Viewer: React.FC = () => {
             <FilePreview item={item} />
             {seenOrHeard && item.status === "ready" && (
               <section aria-label="Text" className="space-y-2">
-                <h2 className="text-lg font-bold">What was read from it</h2>
+                <h2 className="text-lg font-semibold">What was read from it</h2>
                 <ItemText item={item} written />
               </section>
             )}

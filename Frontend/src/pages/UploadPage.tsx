@@ -190,21 +190,21 @@ const UploadPage: React.FC = () => {
     <div className="flex flex-col gap-6 pb-10">
       <section className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex flex-col gap-1">
-          <h1 className="font-headline text-[28px] font-semibold leading-[34px] tracking-[-0.4px] text-foreground">
-            Upload Source
+          <h1 className="font-headline text-3xl font-semibold text-foreground">
+            Save something
           </h1>
           <p className="text-sm text-muted-foreground">
-            Add files (up to {formatBytes(MAX_FILE_SIZE_BYTES)}), web URLs, or Markdown notes. Indexing runs automatically in the background.
+            Add files (up to {formatBytes(MAX_FILE_SIZE_BYTES)}), web URLs, or Markdown notes. They are read in the background.
           </p>
         </div>
         <Button variant="outline" size="sm" onClick={() => navigate("/library")}>
-          View Content Library
+          See your library
         </Button>
       </section>
 
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
         {/* Form Card */}
-        <section className="rounded-lg border border-border bg-surface-low p-5 sm:p-6 lg:col-span-8">
+        <section className="rounded-lg border border-border bg-card p-5 sm:p-6 lg:col-span-8">
           <Tabs
             value={mode}
             onValueChange={(v) => {
@@ -214,7 +214,7 @@ const UploadPage: React.FC = () => {
               }
             }}
           >
-            <TabsList className="grid w-full grid-cols-3 bg-surface-high">
+            <TabsList className="grid w-full grid-cols-3 bg-hover">
               <TabsTrigger value="file" className="gap-1.5 text-xs sm:text-sm">
                 <FileUp className="h-4 w-4" /> Upload File
               </TabsTrigger>
@@ -262,8 +262,8 @@ const UploadPage: React.FC = () => {
                     className={cn(
                       "flex cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed px-6 py-12 text-center transition-colors",
                       isDragging
-                        ? "border-primary bg-surface-container"
-                        : "border-border bg-surface-container/50 hover:border-border-strong hover:bg-surface-container",
+                        ? "border-primary bg-card"
+                        : "border-border bg-card hover:border-border-strong hover:bg-card",
                     )}
                   >
                     <Upload className="mb-3 h-8 w-8 text-primary" />
@@ -275,7 +275,7 @@ const UploadPage: React.FC = () => {
                     </p>
                   </div>
                 ) : (
-                  <div className="flex items-center justify-between gap-3 rounded-lg border border-primary/50 bg-surface-container p-4">
+                  <div className="flex items-center justify-between gap-3 rounded-lg border border-border-strong bg-card p-4">
                     <div className="flex min-w-0 items-center gap-3">
                       <CheckCircle2 className="h-5 w-5 shrink-0 text-success" />
                       <div className="min-w-0">
@@ -315,7 +315,7 @@ const UploadPage: React.FC = () => {
               <TabsContent value="note" className="mt-0 space-y-2">
                 <div className="flex items-center justify-between">
                   <Label htmlFor="up-note">Markdown content</Label>
-                  <span className="text-[11px] text-muted-foreground">Indexed as a .md file</span>
+                  <span className="text-xs text-muted-foreground">Indexed as a .md file</span>
                 </div>
                 <Textarea
                   id="up-note"
@@ -389,14 +389,14 @@ const UploadPage: React.FC = () => {
                 {parsedTags.length > 0 && (
                   <div className="flex flex-wrap gap-1.5">
                     {parsedTags.map((tag) => (
-                      <Badge key={tag} variant="secondary" className="text-[11px]">
+                      <Badge key={tag} variant="secondary" className="text-xs">
                         #{tag}
                       </Badge>
                     ))}
                   </div>
                 )}
 
-                <div className="flex items-center justify-between rounded-lg border border-border bg-surface-container px-4 py-3">
+                <div className="flex items-center justify-between rounded-lg border border-border bg-card px-4 py-3">
                   <div>
                     <p className="text-sm font-medium text-foreground">Make public</p>
                     <p className="text-xs text-muted-foreground">
@@ -408,7 +408,7 @@ const UploadPage: React.FC = () => {
               </div>
 
               {submitting && (mode === "file" || mode === "note") && (
-                <div className="space-y-1.5 rounded-lg border border-border bg-surface-container p-3">
+                <div className="space-y-1.5 rounded-lg border border-border bg-card p-3">
                   <div className="flex items-center justify-between text-xs">
                     <span className="font-medium text-primary">
                       {uploadProgress < 100 ? "Uploading..." : "Queuing for indexing..."}
@@ -420,7 +420,7 @@ const UploadPage: React.FC = () => {
               )}
 
               {error && (
-                <div className="flex items-start gap-2 rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2.5 text-xs text-destructive">
+                <div className="flex items-start gap-2 rounded-lg border border-destructive bg-hover px-3 py-2.5 text-xs text-destructive">
                   <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
                   <span>{error}</span>
                 </div>
@@ -430,7 +430,7 @@ const UploadPage: React.FC = () => {
                 <Button type="button" variant="outline" disabled={submitting} onClick={resetForm}>
                   Reset
                 </Button>
-                <Button type="submit" variant="hero" disabled={submitting}>
+                <Button type="submit" disabled={submitting}>
                   {submitting ? (
                     <>
                       <Loader2 className="h-4 w-4 animate-spin" />
@@ -449,7 +449,7 @@ const UploadPage: React.FC = () => {
         </section>
 
         {/* Live Processing Queue */}
-        <aside className="rounded-lg border border-border bg-surface-low lg:col-span-4">
+        <aside className="rounded-lg border border-border bg-card lg:col-span-4">
           <header className="border-b border-border px-4 py-3">
             <h2 className="font-headline text-base font-semibold text-foreground">
               Recent uploads &amp; status
@@ -468,7 +468,7 @@ const UploadPage: React.FC = () => {
                     <p className="truncate text-sm font-medium text-foreground">{item.title}</p>
                     <StatusBadge status={item.status} error={item.error} />
                   </div>
-                  <p className="text-[11px] tabular-nums text-muted-foreground">
+                  <p className="text-xs tabular-nums text-muted-foreground">
                     {item.size ? `${formatBytes(item.size)} · ` : ""}
                     {formatRelativeTime(item.createdAt)}
                   </p>

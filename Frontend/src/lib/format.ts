@@ -89,7 +89,7 @@ export function formatRelativeTime(iso?: string): string {
   const abs = Math.abs(diffSec);
 
   const rtf = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" });
-  if (abs < 60) return rtf.format(diffSec, "second");
+  if (abs < 60) return "just now";
   if (abs < 3600) return rtf.format(Math.round(diffSec / 60), "minute");
   if (abs < 86400) return rtf.format(Math.round(diffSec / 3600), "hour");
   if (abs < 604800) return rtf.format(Math.round(diffSec / 86400), "day");
@@ -119,114 +119,34 @@ export function getInitials(name?: string | null, email?: string | null): string
   return source.slice(0, 2).toUpperCase();
 }
 
-export interface ContentKindInfo {
-  label: string;
-  colorClass: string;
-  badgeBgClass: string;
-  dotColor: string;
-}
-
 const IMAGE_EXTS = new Set(["jpg", "jpeg", "png", "gif", "bmp", "tiff", "webp", "heic", "heif"]);
 const AUDIO_EXTS = new Set(["mp3", "wav", "m4a", "flac", "ogg", "aac"]);
 
-export function getContentKindInfo(contentType?: ContentType, fileType?: string): ContentKindInfo {
-  const ext = (fileType || "").toLowerCase();
+const KINDS: Record<string, string> = {
+  pdf: "PDF", docx: "Word", pptx: "Slides", xlsx: "Spreadsheet", csv: "Spreadsheet", epub: "Ebook", eml: "Email",
+  html: "Web page", htm: "Web page", md: "Note", txt: "Note",
+};
 
-  if (contentType === "youtube") {
-    return {
-      label: "YouTube",
-      colorClass: "text-rose-400",
-      badgeBgClass: "bg-rose-500/10 border-rose-500/25 text-rose-300",
-      dotColor: "#fb7185",
-    };
-  }
-  if (contentType === "twitter") {
-    return {
-      label: "X / Twitter",
-      colorClass: "text-sky-400",
-      badgeBgClass: "bg-sky-500/10 border-sky-500/25 text-sky-300",
-      dotColor: "#38bdf8",
-    };
-  }
-  if (contentType === "instagram") {
-    return {
-      label: "Instagram",
-      colorClass: "text-pink-400",
-      badgeBgClass: "bg-pink-500/10 border-pink-500/25 text-pink-300",
-      dotColor: "#f472b6",
-    };
-  }
-  if (ext === "pdf") {
-    return {
-      label: "PDF",
-      colorClass: "text-red-400",
-      badgeBgClass: "bg-red-500/10 border-red-500/25 text-red-300",
-      dotColor: "#f87171",
-    };
-  }
-  if (ext === "md") {
-    return {
-      label: "Markdown",
-      colorClass: "text-tertiary",
-      badgeBgClass: "bg-surface-high border-border text-tertiary",
-      dotColor: "#FFB3B1",
-    };
-  }
-  if (DOCUMENT_EXTS.has(ext)) {
-    return {
-      label: ext.toUpperCase(),
-      colorClass: "text-primary",
-      badgeBgClass: "bg-surface-high border-border text-primary",
-      dotColor: "#1A73E8",
-    };
-  }
-  if (IMAGE_EXTS.has(ext)) {
-    return {
-      label: ext.toUpperCase(),
-      colorClass: "text-emerald-400",
-      badgeBgClass: "bg-emerald-500/10 border-emerald-500/25 text-emerald-300",
-      dotColor: "#34d399",
-    };
-  }
-  if (AUDIO_EXTS.has(ext)) {
-    return {
-      label: ext.toUpperCase(),
-      colorClass: "text-amber-400",
-      badgeBgClass: "bg-amber-500/10 border-amber-500/25 text-amber-300",
-      dotColor: "#fbbf24",
-    };
-  }
-  if (VIDEO_EXTS.has(ext)) {
-    return {
-      label: "Video",
-      colorClass: "text-fuchsia-400",
-      badgeBgClass: "bg-fuchsia-500/10 border-fuchsia-500/25 text-fuchsia-300",
-      dotColor: "#e879f9",
-    };
-  }
-  if (contentType === "url") {
-    return {
-      label: "Web Link",
-      colorClass: "text-cyan-400",
-      badgeBgClass: "bg-cyan-500/10 border-cyan-500/25 text-cyan-300",
-      dotColor: "#22d3ee",
-    };
-  }
+/** What an item is, in one word people use. */
+export function kindLabel({ contentType, fileType, source }: { contentType: ContentType; fileType?: string; source?: string }): string {
+  if (contentType === "youtube") return "YouTube";
+  if (contentType === "twitter") return "X post";
+  if (contentType === "instagram") return "Instagram";
   if (contentType === "file") {
-    return {
-      label: ext ? ext.toUpperCase() : "File",
-      colorClass: "text-primary",
-      badgeBgClass: "bg-surface-high border-border text-primary",
-      dotColor: "#1A73E8",
-    };
+    const ext = (fileType ?? "").toLowerCase();
+    return KINDS[ext] ?? (IMAGE_EXTS.has(ext) ? "Photo" : AUDIO_EXTS.has(ext) ? "Audio" : VIDEO_EXTS.has(ext) ? "Video" : "File");
   }
-  return {
-    label: "Item",
-    colorClass: "text-muted-foreground",
-    badgeBgClass: "bg-secondary border-border text-muted-foreground",
-    dotColor: "#94a3b8",
-  };
+  const link = safeHttpUrl(source);
+  return link ? new URL(link).hostname.replace(/^www\./, "") : "Link";
 }
+
+/** Text without the marks of Markdown, for a few lines on a card. */
+export const plainText = (text: string) =>
+  text.replace(/```|\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/^\s*(#{1,6}|[-*>]|\d+\.)\s+/gm, "").replace(/\*\*|__|`/g, "").replace(/\s+/g, " ").trim();
+
+/** The most useful words about an item: the person's own, then a summary, then how it begins. */
+export const itemLines = (item: { description?: string; aiSummary?: string; excerpt?: string }) =>
+  plainText(item.description || item.aiSummary || item.excerpt || "");
 
 export function suggestTitleFromFilename(filename: string): string {
   const withoutExt = filename.replace(/\.[^/.]+$/, "");

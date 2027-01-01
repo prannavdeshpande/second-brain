@@ -75,7 +75,7 @@ export const SavedLink: React.FC<{ item: ContentItem }> = ({ item }) => {
   }
   const image = item.image || data?.image;
   return (
-    <Link to={`/view/${item._id}`} className="block overflow-hidden rounded-lg border border-border transition-colors hover:bg-muted/40">
+    <Link to={`/view/${item._id}`} className="block overflow-hidden rounded-lg border border-border transition-colors hover:bg-hover">
       {image && <Picture src={image} className="max-h-48 w-full object-cover" />}
       <div className="space-y-1 p-3">
         <p dir="auto" className="line-clamp-2 text-sm font-medium">{data?.title || item.title}</p>

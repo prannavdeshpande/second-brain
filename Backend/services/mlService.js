@@ -80,3 +80,8 @@ exports.query = ({ userId, query, excludeContentIds = [], contentId, language, h
 });
 
 exports.health = () => call({ method: 'get', url: '/health', timeout: 5000 });
+exports.stage = (content) => call({ method: 'get', url: `${path(content)}/stage`, timeout: 1500 });
+
+exports.cover = (content) => call({
+  method: 'get', url: `${path(content)}/cover`, params: { extension: content.fileType }, responseType: 'arraybuffer', timeout: 30000,
+});

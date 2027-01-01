@@ -163,7 +163,7 @@ const Distill: React.FC = () => {
         <Link to="/library" className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
           <ArrowLeft className="h-4 w-4" /> Library
         </Link>
-        <h1 className="break-words text-3xl font-bold">{item.data.title}</h1>
+        <h1 className="break-words text-3xl font-semibold">{item.data.title}</h1>
         <p className="max-w-prose text-muted-foreground">
           Bold what matters, highlight the best of that, then write a short summary in your own words.
         </p>
@@ -228,7 +228,7 @@ const Distill: React.FC = () => {
                 className="max-w-prose select-text whitespace-pre-wrap break-words p-5 text-base leading-relaxed"
               >
                 {segments.map((s) => {
-                  const className = cn(s.bold && "font-bold", s.highlight && "bg-highlight text-highlight-foreground");
+                  const className = cn(s.bold && "font-semibold", s.highlight && "bg-highlight text-highlight-foreground");
                   return s.highlight ? (
                     <mark key={s.start} className={className}>{s.text}</mark>
                   ) : (
@@ -255,7 +255,7 @@ const Distill: React.FC = () => {
           </section>
 
           <aside className="surface-card space-y-3 p-4 lg:sticky lg:top-6">
-            <h2 className="text-lg font-bold">Your summary</h2>
+            <h2 className="text-lg font-semibold">Your summary</h2>
             <Textarea
               aria-label="Your summary"
               rows={8}
@@ -289,7 +289,7 @@ const Distill: React.FC = () => {
         <div
           role="toolbar"
           aria-label="Mark the selected words"
-          className="fixed bottom-4 left-1/2 z-40 flex -translate-x-1/2 gap-1 rounded border border-border-strong bg-popover p-1.5 shadow-lg"
+          className="fixed bottom-4 left-1/2 z-40 flex -translate-x-1/2 gap-1 rounded border border-border-strong bg-popover p-1.5 shadow-overlay"
           // Keeps the words selected while a button is pressed.
           onPointerDown={(e) => e.preventDefault()}
           onMouseDown={(e) => e.preventDefault()}

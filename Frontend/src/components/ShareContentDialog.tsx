@@ -127,7 +127,7 @@ export const ShareContentDialog: React.FC<ShareContentDialogProps> = ({
                 onChange={(e) => setEmail(e.target.value)}
                 required
               />
-              <Button type="submit" variant="hero" disabled={sharing} className="shrink-0">
+              <Button type="submit" disabled={sharing} className="shrink-0">
                 {sharing ? <Loader2 className="h-4 w-4 animate-spin" /> : <UserPlus className="h-4 w-4" />}
                 Invite
               </Button>
@@ -138,7 +138,7 @@ export const ShareContentDialog: React.FC<ShareContentDialogProps> = ({
           <Separator />
 
           {/* Public toggle */}
-          <div className="flex items-center justify-between gap-4 rounded-lg border border-border bg-surface-container p-3.5">
+          <div className="flex items-center justify-between gap-4 rounded-lg border border-border bg-card p-3.5">
             <div className="flex items-start gap-2.5">
               <Globe className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
               <div>
@@ -169,7 +169,7 @@ export const ShareContentDialog: React.FC<ShareContentDialogProps> = ({
                 <Skeleton className="h-10 rounded-lg" />
               </div>
             ) : sharesQuery.isError ? (
-              <div className="flex items-start gap-2 rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2.5 text-xs text-destructive">
+              <div className="flex items-start gap-2 rounded-lg border border-destructive bg-hover px-3 py-2.5 text-xs text-destructive">
                 <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                 <span className="flex-1">
                   {sharesQuery.error instanceof Error
@@ -193,7 +193,7 @@ export const ShareContentDialog: React.FC<ShareContentDialogProps> = ({
                 {recipients.map((recipient) => (
                   <div
                     key={recipient._id}
-                    className="flex items-center justify-between gap-2 rounded-lg border border-border bg-surface-container px-3 py-2 text-xs"
+                    className="flex items-center justify-between gap-2 rounded-lg border border-border bg-card px-3 py-2 text-xs"
                   >
                     <span className="min-w-0 truncate font-medium text-foreground">
                       {recipient.email}
@@ -202,7 +202,7 @@ export const ShareContentDialog: React.FC<ShareContentDialogProps> = ({
                       variant="ghost"
                       size="sm"
                       disabled={removingId === recipient._id}
-                      className="h-7 shrink-0 px-2 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                      className="h-7 shrink-0 px-2 text-destructive hover:bg-hover hover:text-destructive"
                       onClick={() => handleUnshare(recipient._id, recipient.email)}
                     >
                       {removingId === recipient._id ? (

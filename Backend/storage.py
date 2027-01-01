@@ -34,7 +34,20 @@ class LocalStorage:
         files = sorted(directory.iterdir()) if directory.is_dir() else []
         return files[0].open("rb") if files else None
 
+    def _cover(self, user_id, content_id) -> Path:
+        return self.root / f"covers/{user_id}/{content_id}.webp"
+
+    def put_cover(self, picture: bytes, user_id, content_id) -> None:
+        target = self._cover(user_id, content_id)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(picture)
+
+    def cover(self, user_id, content_id) -> bytes | None:
+        target = self._cover(user_id, content_id)
+        return target.read_bytes() if target.is_file() else None
+
     def delete(self, user_id, content_id) -> None:
+        self._cover(user_id, content_id).unlink(missing_ok=True)
         directory = self._dir(user_id, content_id)
         if directory.is_dir():
             shutil.rmtree(directory)
@@ -60,7 +73,19 @@ class S3Storage:
         keys = self._keys(user_id, content_id)
         return self.client.get_object(Bucket=self.bucket, Key=keys[0])["Body"] if keys else None
 
+    def put_cover(self, picture: bytes, user_id, content_id) -> None:
+        self.client.put_object(Bucket=self.bucket, Key=f"covers/{user_id}/{content_id}.webp", Body=picture,
+                               ContentType="image/webp")
+
+    def cover(self, user_id, content_id) -> bytes | None:
+        try:
+            found = self.client.get_object(Bucket=self.bucket, Key=f"covers/{user_id}/{content_id}.webp")
+        except self.client.exceptions.NoSuchKey:
+            return None
+        return found["Body"].read()
+
     def delete(self, user_id, content_id) -> None:
+        self.client.delete_object(Bucket=self.bucket, Key=f"covers/{user_id}/{content_id}.webp")
         for key in self._keys(user_id, content_id):
             self.client.delete_object(Bucket=self.bucket, Key=key)
 

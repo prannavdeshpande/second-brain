@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link2, NotebookPen } from "lucide-react";
+import { Link2 } from "lucide-react";
 import { toast } from "sonner";
 import { EmptyState } from "@/components/common/EmptyState";
 import { PageState } from "@/components/common/PageState";
@@ -34,7 +34,7 @@ const Notebooks: React.FC = () => {
   return (
     <div className="mx-auto max-w-4xl space-y-6">
       <header className="space-y-2">
-        <h1 className="text-3xl font-bold">Notebooks</h1>
+        <h1 className="text-3xl font-semibold">Notebooks</h1>
         <p className="max-w-prose text-muted-foreground">
           Pick the notes you need, write something of your own from them, and share it with a link.
         </p>
@@ -54,14 +54,14 @@ const Notebooks: React.FC = () => {
       ) : !list.data ? (
         <PageState />
       ) : list.data.length === 0 ? (
-        <EmptyState icon={NotebookPen} title="No notebooks yet" description="Give your first one a title above. You can change everything later." />
+        <EmptyState title="No notebooks yet" description="Give your first one a title above. You can change everything later." />
       ) : (
         <ul className="surface-card divide-y divide-border">
           {list.data.map((notebook) => (
             <li key={notebook._id}>
-              <Link to={`/notebooks/${notebook._id}`} className="flex items-center justify-between gap-4 p-4 hover:bg-surface-container">
+              <Link to={`/notebooks/${notebook._id}`} className="flex items-center justify-between gap-4 p-4 hover:bg-card">
                 <span className="min-w-0">
-                  <span className="block truncate text-lg font-bold">{notebook.title}</span>
+                  <span className="block truncate text-lg font-semibold">{notebook.title}</span>
                   <span className="text-sm text-muted-foreground">
                     {notebook.itemCount} item{notebook.itemCount === 1 ? "" : "s"}, changed {formatDate(notebook.updatedAt)}
                   </span>

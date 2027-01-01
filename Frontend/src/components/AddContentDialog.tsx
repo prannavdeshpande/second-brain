@@ -43,6 +43,12 @@ import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 
 export type AddContentMode = "file" | "url" | "note";
+/** What was already pasted, dropped or typed before the dialog opened. */
+export interface CaptureStart {
+  url?: string;
+  file?: File;
+  note?: string;
+}
 
 interface AddContentDialogProps {
   open: boolean;
@@ -50,6 +56,7 @@ interface AddContentDialogProps {
   folders: Folder[];
   defaultMode?: AddContentMode;
   defaultFolderId?: string | null;
+  start?: CaptureStart;
   onCreated: (item: ContentItem) => void;
 }
 
@@ -59,6 +66,7 @@ const AddContentDialog: React.FC<AddContentDialogProps> = ({
   folders,
   defaultMode = "file",
   defaultFolderId = null,
+  start,
   onCreated,
 }) => {
   const [mode, setMode] = useState<AddContentMode>(defaultMode);
@@ -93,6 +101,9 @@ const AddContentDialog: React.FC<AddContentDialogProps> = ({
       setFolderId(defaultFolderId || "none");
       setError(null);
       setUploadProgress(0);
+      if (start?.url) setUrl(start.url);
+      if (start?.note) setNoteBody(start.note);
+      if (start?.file) pickFile(start.file);
     } else {
       // Reset when closed
       setTitle("");
@@ -106,7 +117,9 @@ const AddContentDialog: React.FC<AddContentDialogProps> = ({
       setUploadProgress(0);
       setIsDragging(false);
     }
-  }, [open, defaultMode, defaultFolderId]);
+    // `pickFile` only reads the title, which is empty when the dialog opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, defaultMode, defaultFolderId, start]);
 
   const parsedTags = parseTagList(tagsRaw);
 
@@ -231,9 +244,9 @@ const AddContentDialog: React.FC<AddContentDialogProps> = ({
     <Dialog open={open} onOpenChange={(next) => !submitting && onOpenChange(next)}>
       <DialogContent className="max-h-[92vh] overflow-y-auto border-border bg-card sm:max-w-[620px]">
         <DialogHeader>
-          <DialogTitle className="text-xl font-semibold">Add to Second Brain</DialogTitle>
+          <DialogTitle className="text-xl font-semibold">Save something</DialogTitle>
           <DialogDescription>
-            Content is saved immediately and indexed in the background for AI search.
+            It is saved at once, and searchable a little later.
           </DialogDescription>
         </DialogHeader>
 
@@ -247,7 +260,7 @@ const AddContentDialog: React.FC<AddContentDialogProps> = ({
           }}
           className="w-full"
         >
-          <TabsList className="grid w-full grid-cols-3 bg-secondary/70">
+          <TabsList className="grid w-full grid-cols-3 bg-hover">
             <TabsTrigger value="file" className="gap-1.5 text-xs sm:text-sm">
               <FileUp className="h-4 w-4" />
               Upload File
@@ -295,11 +308,11 @@ const AddContentDialog: React.FC<AddContentDialogProps> = ({
                   className={cn(
                     "flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed px-6 py-9 text-center transition-all",
                     isDragging
-                      ? "border-primary bg-primary/10 shadow-glow"
-                      : "border-border bg-secondary/30 hover:border-primary/50 hover:bg-secondary/60",
+                      ? "border-primary bg-primary-subtle"
+                      : "border-border bg-hover hover:border-border-strong hover:bg-hover",
                   )}
                 >
-                  <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl border border-primary/25 bg-primary/10 text-primary">
+                  <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-xl border border-border-strong bg-primary-subtle text-primary">
                     <Upload className="h-6 w-6" />
                   </div>
                   <p className="text-sm font-medium text-foreground">
@@ -310,9 +323,9 @@ const AddContentDialog: React.FC<AddContentDialogProps> = ({
                   </p>
                 </div>
               ) : (
-                <div className="flex items-center justify-between gap-3 rounded-xl border border-primary/35 bg-primary/8 p-3.5">
+                <div className="flex items-center justify-between gap-3 rounded-xl border border-border-strong bg-primary-subtle p-3.5">
                   <div className="flex min-w-0 items-center gap-3">
-                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary/15 text-primary">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary-subtle text-primary">
                       <CheckCircle2 className="h-5 w-5" />
                     </div>
                     <div className="min-w-0">
@@ -352,7 +365,7 @@ const AddContentDialog: React.FC<AddContentDialogProps> = ({
             <TabsContent value="note" className="mt-0 space-y-2">
               <div className="flex items-center justify-between">
                 <Label htmlFor="note-body">Markdown note</Label>
-                <span className="text-[11px] text-muted-foreground">Saved as an indexed .md file</span>
+                <span className="text-xs text-muted-foreground">You can use Markdown</span>
               </div>
               <Textarea
                 id="note-body"
@@ -366,7 +379,7 @@ const AddContentDialog: React.FC<AddContentDialogProps> = ({
             </TabsContent>
 
             {/* Shared Metadata */}
-            <div className="space-y-4 border-t border-border/70 pt-4">
+            <div className="space-y-4 border-t border-border pt-4">
               <div className="space-y-2">
                 <Label htmlFor="content-title">Title *</Label>
                 <Input
@@ -434,14 +447,14 @@ const AddContentDialog: React.FC<AddContentDialogProps> = ({
               {parsedTags.length > 0 && (
                 <div className="flex flex-wrap gap-1.5">
                   {parsedTags.map((tag) => (
-                    <Badge key={tag} variant="secondary" className="text-[11px]">
+                    <Badge key={tag} variant="secondary" className="text-xs">
                       #{tag}
                     </Badge>
                   ))}
                 </div>
               )}
 
-              <div className="flex items-center justify-between rounded-lg border border-border bg-secondary/40 px-3.5 py-2.5">
+              <div className="flex items-center justify-between rounded-lg border border-border bg-hover px-3.5 py-2.5">
                 <div>
                   <p className="text-sm font-medium">Make public</p>
                   <p className="text-xs text-muted-foreground">
@@ -459,7 +472,7 @@ const AddContentDialog: React.FC<AddContentDialogProps> = ({
 
             {/* Progress bar during file/note upload */}
             {submitting && (mode === "file" || mode === "note") && (
-              <div className="space-y-1.5 rounded-lg border border-primary/25 bg-primary/5 p-3">
+              <div className="space-y-1.5 rounded-lg border border-border-strong bg-primary-subtle p-3">
                 <div className="flex items-center justify-between text-xs">
                   <span className="font-medium text-primary">
                     {uploadProgress < 100 ? "Uploading file..." : "Finalizing and queuing for AI indexing..."}
@@ -471,7 +484,7 @@ const AddContentDialog: React.FC<AddContentDialogProps> = ({
             )}
 
             {error && (
-              <div className="flex items-start gap-2 rounded-lg border border-destructive/35 bg-destructive/10 px-3 py-2.5 text-xs text-destructive">
+              <div className="flex items-start gap-2 rounded-lg border border-destructive bg-hover px-3 py-2.5 text-xs text-destructive">
                 <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
                 <span>{error}</span>
               </div>
@@ -486,7 +499,7 @@ const AddContentDialog: React.FC<AddContentDialogProps> = ({
               >
                 Cancel
               </Button>
-              <Button type="submit" variant="hero" disabled={submitting}>
+              <Button type="submit" disabled={submitting}>
                 {submitting ? (
                   <>
                     <Loader2 className="h-4 w-4 animate-spin" />

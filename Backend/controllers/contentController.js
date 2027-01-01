@@ -8,6 +8,7 @@ const uploads = require('../services/uploads');
 const { enqueue } = require('../services/queue');
 const { forgetItems } = require('./notebookController');
 const { readText } = require('../services/noteText');
+const { highlightsOf } = require('../services/highlights');
 const { hasRoom } = require('../services/plans');
 const { languageName } = require('../utils/language');
 const { HttpError, str, bool, id, tags, paging } = require('../utils/http');
@@ -23,18 +24,20 @@ const logActivity = async (userId, action, { _id, title }) => {
 const canRetry = (c) => ['failed', 'cancelled'].includes(c.status) && (c.contentType !== 'file' || Boolean(c.stagedFile));
 
 /** What the API exposes. Sharing details and processing state are for the owner only. */
-function view(content, userId) {
-  const { _id, title, description, contentType, source, fileType, size, image, createdAt, updatedAt, isPublic } = content;
+function view(content, userId, marked) {
+  const { _id, title, description, contentType, source, fileType, size, image, excerpt, createdAt, updatedAt, isPublic } = content;
   const shared = {
-    _id, title, description, tags: content.tags, contentType, source, fileType, size, image, isPublic, createdAt, updatedAt,
+    _id, title, description, tags: content.tags, contentType, source, fileType, size, image, excerpt, isPublic, createdAt, updatedAt,
   };
   const owner = content.user; // null if the account has just been deleted
   if (String(owner?._id || owner) !== String(userId)) {
     return { ...shared, isOwner: false, owner: owner?.name ? { name: owner.name } : undefined };
   }
-  const { status, error, isFavorite, folder, sharedWith, aiSummary, isPartial } = content;
+  const { status, error, isFavorite, folder, sharedWith, aiSummary, isPartial, stage } = content;
   return {
-    ...shared, isOwner: true, status, error, aiSummary, isPartial, isFavorite, folder: folder ?? null, sharedWith, canRetry: canRetry(content),
+    ...shared, isOwner: true, status, error, aiSummary, isPartial, isFavorite,
+    stage: status === 'processing' ? stage : undefined, ...marked,
+    folder: folder ?? null, sharedWith, canRetry: canRetry(content),
   };
 }
 
@@ -112,7 +115,7 @@ exports.uploadContent = async (req, res) => {
   res.status(201).json({ success: true, data: view(content, req.user._id) });
 };
 
-async function list(req, res, filter) {
+async function list(req, res, filter, sort = { createdAt: -1, _id: -1 }) {
   const { limit, page, skip } = paging(req.query);
   const q = str(req.query.q, 'q', { max: 200 });
   const tag = str(req.query.tag, 'tag', { max: 50 });
@@ -126,12 +129,13 @@ async function list(req, res, filter) {
   if (type) and.push({ $or: [{ contentType: type }, { fileType: type }] });
   const where = { $and: and };
   const [items, total] = await Promise.all([
-    Content.find(where).populate('user', 'name').sort({ createdAt: -1, _id: -1 }).skip(skip).limit(limit),
+    Content.find(where).populate('user', 'name').sort(sort).skip(skip).limit(limit),
     Content.countDocuments(where),
   ]);
+  const marked = await highlightsOf(items.map((item) => item._id), req.user._id);
   res.json({
     success: true, count: items.length, total, page, pages: Math.ceil(total / limit),
-    data: items.map((item) => view(item, req.user._id)),
+    data: items.map((item) => view(item, req.user._id, marked.get(item.id))),
   });
 }
 
@@ -141,14 +145,25 @@ exports.getAllContent = (req, res) => {
   if (folder) filter.folder = folder === 'none' ? null : id(folder, 'folder');
   const favorite = bool(req.query.favorite, 'favorite');
   if (favorite !== undefined) filter.isFavorite = favorite;
-  return list(req, res, filter);
+  const sort = str(req.query.sort, 'sort') ?? 'created';
+  if (!['created', 'opened'].includes(sort)) throw new HttpError(400, 'sort must be created or opened');
+  if (sort === 'created') return list(req, res, filter);
+  filter.lastOpenedAt = { $ne: null };
+  return list(req, res, filter, { lastOpenedAt: -1, _id: -1 });
 };
 
 exports.getSharedContent = (req, res) => list(req, res, { sharedWith: req.user._id, status: 'ready' });
 exports.getPublicContent = (req, res) => list(req, res, { isPublic: true, status: 'ready' });
 
 exports.getContent = async (req, res) => {
-  res.json({ success: true, data: view(await findVisible(req), req.user._id) });
+  const content = await findVisible(req);
+  const mine = content.user._id.equals(req.user._id);
+  if (mine && content.status === 'ready') {
+    // Not an edit, so `updatedAt` stays as it was.
+    await Content.updateOne({ _id: content._id }, { lastOpenedAt: new Date() }, { timestamps: false });
+  }
+  const marked = mine ? await highlightsOf([content._id], req.user._id) : new Map();
+  res.json({ success: true, data: view(content, req.user._id, marked.get(content.id)) });
 };
 
 exports.updateContent = async (req, res) => {
@@ -224,6 +239,19 @@ exports.retryContent = async (req, res) => {
 exports.readContent = async (req, res) => {
   const { text, truncated } = await readText(await findVisible(req));
   res.json({ success: true, data: { text, truncated } });
+};
+
+/** A small picture of a photo or of the first page of a PDF. */
+exports.getCover = async (req, res) => {
+  const content = await findVisible(req);
+  if (content.contentType !== 'file' || content.status !== 'ready') throw new HttpError(404, 'This item has no cover');
+  try {
+    const picture = await ml.cover({ _id: content._id, user: content.user._id, fileType: content.fileType });
+    res.set({ 'Content-Type': 'image/webp', 'Cache-Control': 'private, max-age=86400', 'X-Content-Type-Options': 'nosniff' });
+    res.send(Buffer.from(picture));
+  } catch (error) {
+    throw error.status === 404 ? new HttpError(404, 'This item has no cover') : new HttpError(503, 'Covers are temporarily unavailable');
+  }
 };
 
 exports.downloadContent = async (req, res) => {

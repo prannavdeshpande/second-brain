@@ -74,6 +74,10 @@ export interface ContentItem {
   error?: string;
   aiSummary?: string;
   image?: string;
+  excerpt?: string;
+  stage?: string;
+  highlight?: string;
+  highlightCount?: number;
   isPartial?: boolean;
   isFavorite?: boolean;
   folder?: string | null;
@@ -185,6 +189,7 @@ export interface ContentQueryParams {
   type?: string;
   folder?: string;
   favorite?: boolean;
+  sort?: "created" | "opened";
   page?: number;
   limit?: number;
 }
@@ -275,6 +280,7 @@ export interface Review {
   toDistill: { count: number; items: ReviewItem[] };
   projects: Array<{ _id: string; name: string; goal?: string; deadline?: string }>;
   resurface: ReviewItem | null;
+  spotlight: (Pick<ContentItem, "_id" | "title" | "contentType" | "fileType"> & { quote: string }) | null;
 }
 
 export interface Topic {

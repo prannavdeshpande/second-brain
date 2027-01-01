@@ -33,7 +33,7 @@ const Profile: React.FC = () => {
       {/* Header */}
       <section className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="font-headline text-[28px] font-semibold leading-[34px] tracking-[-0.4px] text-foreground">
+          <h1 className="font-headline text-3xl font-semibold text-foreground">
             Profile
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
@@ -47,7 +47,7 @@ const Profile: React.FC = () => {
             </Button>
           </Link>
           <Link to="/settings?tab=account">
-            <Button variant="hero" size="sm">
+            <Button size="sm">
               <Settings className="h-4 w-4" /> Edit Profile
             </Button>
           </Link>
@@ -55,11 +55,11 @@ const Profile: React.FC = () => {
       </section>
 
       {/* Identity Card */}
-      <section className="flex flex-col items-start justify-between gap-5 rounded-lg border border-border bg-surface-low p-6 sm:flex-row sm:items-center">
+      <section className="flex flex-col items-start justify-between gap-5 rounded-lg border border-border bg-card p-6 sm:flex-row sm:items-center">
         <div className="flex items-center gap-4">
           <Avatar className="h-16 w-16 border border-border">
             {user?.avatar && <AvatarImage src={user.avatar} alt={user.name} />}
-            <AvatarFallback className="bg-primary-container text-xl font-semibold text-primary-on-container">
+            <AvatarFallback className="bg-button text-xl font-semibold text-button-foreground">
               {getInitials(user?.name, user?.email)}
             </AvatarFallback>
           </Avatar>
@@ -69,11 +69,11 @@ const Profile: React.FC = () => {
             </h2>
             <p className="text-sm text-muted-foreground">{user?.email}</p>
             <div className="mt-2 flex flex-wrap items-center gap-1.5">
-              <Badge className="bg-primary-container capitalize text-primary-on-container">
+              <Badge className="bg-button capitalize text-button-foreground">
                 {activePlan} plan
               </Badge>
               {user?.providers?.map((provider) => (
-                <Badge key={provider} variant="outline" className="text-[11px] capitalize">
+                <Badge key={provider} variant="outline" className="text-xs capitalize">
                   {provider} linked
                 </Badge>
               ))}
@@ -88,7 +88,7 @@ const Profile: React.FC = () => {
       </section>
 
       {/* Unified Telemetry Strip */}
-      <section className="grid grid-cols-2 divide-x divide-y divide-border overflow-hidden rounded-lg border border-border bg-surface-low sm:grid-cols-4 sm:divide-y-0">
+      <section className="grid grid-cols-2 divide-x divide-y divide-border overflow-hidden rounded-lg border border-border bg-card sm:grid-cols-4 sm:divide-y-0">
         {[
           { label: "Total Items", value: stats?.totalContents, icon: Library },
           { label: "Favorites", value: stats?.favorites, icon: Star },
@@ -113,17 +113,17 @@ const Profile: React.FC = () => {
 
       {/* Content Breakdown */}
       <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-        <section className="overflow-hidden rounded-lg border border-border bg-surface-low">
+        <section className="overflow-hidden rounded-lg border border-border bg-card">
           <header className="border-b border-border px-5 py-3.5">
             <h3 className="text-sm font-semibold text-foreground">Top content types</h3>
           </header>
           <div className="divide-y divide-border">
             {!stats || stats.types.length === 0 ? (
-              <p className="px-5 py-6 text-xs text-muted-foreground">No content indexed yet.</p>
+              <p className="px-5 py-6 text-xs text-muted-foreground">Nothing saved yet.</p>
             ) : (
               stats.types.map((row) => (
                 <div key={row.name} className="flex items-center justify-between px-5 py-3 text-sm">
-                  <span className="font-mono text-xs uppercase text-foreground">{row.name}</span>
+                  <span className="font-mono text-xs text-foreground">{row.name}</span>
                   <Badge variant="secondary" className="tabular-nums">{row.count}</Badge>
                 </div>
               ))
@@ -131,7 +131,7 @@ const Profile: React.FC = () => {
           </div>
         </section>
 
-        <section className="overflow-hidden rounded-lg border border-border bg-surface-low">
+        <section className="overflow-hidden rounded-lg border border-border bg-card">
           <header className="border-b border-border px-5 py-3.5">
             <h3 className="text-sm font-semibold text-foreground">Most used tags</h3>
           </header>
@@ -144,7 +144,7 @@ const Profile: React.FC = () => {
                   <Link
                     key={tag.name}
                     to={`/library?tag=${encodeURIComponent(tag.name)}`}
-                    className="inline-flex items-center gap-1.5 rounded border border-border bg-surface-container px-2.5 py-1 text-xs text-muted-foreground transition-colors hover:border-primary hover:text-foreground"
+                    className="inline-flex items-center gap-1.5 rounded border border-border bg-card px-2.5 py-1 text-xs text-muted-foreground transition-colors hover:border-border-strong hover:text-foreground"
                   >
                     <span>#{tag.name}</span>
                     <span className="tabular-nums opacity-75">{tag.count}</span>

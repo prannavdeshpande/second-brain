@@ -64,7 +64,7 @@ const App = () => (
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
         <TooltipProvider delayDuration={200}>
-          <Sonner position="bottom-right" richColors closeButton />
+          <Sonner position="bottom-right" closeButton />
           <BrowserRouter>
             <Routes>
               {/* Public routes */}

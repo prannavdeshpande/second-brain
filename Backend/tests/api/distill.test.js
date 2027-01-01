@@ -237,7 +237,7 @@ test('review and topics state facts about the person\'s own content', async () =
   assert.match((await topic())[0].reason, /3 items, none summarized yet/);
 
   const old = new Date(Date.now() - 40 * 24 * 60 * 60 * 1000);
-  await Content.collection.updateMany({ user: (await Content.findById(ids[0])).user }, { $set: { createdAt: old } });
+  await Content.collection.updateMany({ user: (await Content.findById(ids[0])).user }, { $set: { createdAt: old }, $unset: { lastOpenedAt: 1 } });
   assert.match((await topic())[0].reason, /not opened for 40 days/);
   assert.ok((await user.get('/api/review')).body.data.resurface);
   await user.get(`/api/content/${ids[1]}/note`).expect(200);
@@ -258,4 +258,34 @@ test('export includes distilled work, and deleting the account removes it', asyn
   await user.delete('/api/user').send({ password: 'password1' }).expect(200);
   await request.get(`/api/public/notebooks/${link.data.token}`).expect(404);
   assert.equal(await Note.countDocuments({ content: id }) + await Notebook.countDocuments({ _id: book.data._id }), 0);
+});
+
+test('lists show highlights, and one of them returns each day', async () => {
+  const [user, other] = [await newUser(request), await newUser(request)];
+  const text = 'A short one. This one says something by itself, so it is the better choice.';
+  ml.file = async () => [200, text];
+  const [id, plain] = [await add(user), await add(user)];
+  const review = async (who) => (await who.get('/api/review').expect(200)).body.data.spotlight;
+  assert.equal(await review(user), null);
+  await user.put(`/api/content/${id}/note`).send({ revision: 0, marks: [mark(text, 'short', 'highlight'), mark(text, 'so it', 'bold'), mark(text, 'This one says something by itself', 'highlight')] }).expect(200);
+  const { data } = (await user.get('/api/content')).body;
+  const [marked, bare] = [id, plain].map((key) => data.find((c) => c._id === key));
+  assert.deepEqual([marked.highlight, marked.highlightCount, 'highlight' in bare], ['This one says something by itself', 2, false]);
+  const spotlight = await review(user);
+  assert.equal(spotlight._id, id);
+  assert.ok(['short', 'This one says something by itself'].includes(spotlight.quote));
+  assert.equal(await review(other), null);
+  await user.put(`/api/content/${id}`).send({ isPublic: true }).expect(200);
+  assert.equal('highlight' in (await other.get(`/api/content/${id}`)).body.data, false);
+});
+
+test('recently opened items come first when asked for', async () => {
+  const user = await newUser(request);
+  const [a, b] = [await add(user), await add(user)];
+  await add(user);
+  await user.get(`/api/content/${b}`).expect(200);
+  await user.get(`/api/content/${a}/note`).expect(200);
+  const opened = async () => (await user.get('/api/content?sort=opened').expect(200)).body.data.map((c) => c._id);
+  assert.deepEqual((await opened()).slice(0, 2), [a, b]);
+  await user.get('/api/content?sort=size').expect(400);
 });

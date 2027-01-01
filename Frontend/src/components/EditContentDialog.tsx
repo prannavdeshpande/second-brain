@@ -133,7 +133,7 @@ const EditContentDialog: React.FC<EditContentDialogProps> = ({
             {parsedTags.length > 0 && (
               <div className="flex flex-wrap gap-1.5 pt-1">
                 {parsedTags.map((tag) => (
-                  <Badge key={tag} variant="secondary" className="text-[11px]">
+                  <Badge key={tag} variant="secondary" className="text-xs">
                     #{tag}
                   </Badge>
                 ))}
@@ -162,14 +162,14 @@ const EditContentDialog: React.FC<EditContentDialogProps> = ({
           </div>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div className="flex items-center justify-between rounded-lg border border-border bg-secondary/40 px-3 py-2.5">
+            <div className="flex items-center justify-between rounded-lg border border-border bg-hover px-3 py-2.5">
               <div className="flex items-center gap-2 text-sm">
-                <Star className="h-4 w-4 text-amber-400" />
+                <Star className="h-4 w-4 text-warning" />
                 Favorite
               </div>
               <Switch checked={isFavorite} onCheckedChange={setIsFavorite} aria-label="Favorite" />
             </div>
-            <div className="flex items-center justify-between rounded-lg border border-border bg-secondary/40 px-3 py-2.5">
+            <div className="flex items-center justify-between rounded-lg border border-border bg-hover px-3 py-2.5">
               <div className="flex items-center gap-2 text-sm">
                 <Globe className="h-4 w-4 text-primary" />
                 Public
@@ -179,7 +179,7 @@ const EditContentDialog: React.FC<EditContentDialogProps> = ({
           </div>
 
           {error && (
-            <p className="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+            <p className="rounded-lg border border-destructive bg-hover px-3 py-2 text-xs text-destructive">
               {error}
             </p>
           )}
@@ -188,7 +188,7 @@ const EditContentDialog: React.FC<EditContentDialogProps> = ({
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={saving}>
               Cancel
             </Button>
-            <Button type="submit" variant="hero" disabled={saving}>
+            <Button type="submit" disabled={saving}>
               {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
               Save changes
             </Button>

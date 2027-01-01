@@ -1,35 +1,18 @@
 import React from "react";
-import type { LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface EmptyStateProps {
-  icon: LucideIcon;
   title: string;
   description: string;
   action?: React.ReactNode;
   className?: string;
 }
 
-export const EmptyState: React.FC<EmptyStateProps> = ({
-  icon: Icon,
-  title,
-  description,
-  action,
-  className,
-}) => {
-  return (
-    <div
-      className={cn(
-        "surface-card flex flex-col items-center justify-center px-6 py-14 text-center",
-        className,
-      )}
-    >
-      <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl border border-primary/25 bg-primary/10 text-primary">
-        <Icon className="h-6 w-6" />
-      </div>
-      <h3 className="mb-1.5 text-base font-semibold text-foreground">{title}</h3>
-      <p className="mb-5 max-w-md text-sm text-muted-foreground">{description}</p>
-      {action}
-    </div>
-  );
-};
+/** Says why there is nothing here, and what to do about it. */
+export const EmptyState: React.FC<EmptyStateProps> = ({ title, description, action, className }) => (
+  <div className={cn("flex max-w-prose flex-col items-start gap-2 py-12", className)}>
+    <h2 className="text-2xl">{title}</h2>
+    <p className="mb-3 text-muted-foreground">{description}</p>
+    {action}
+  </div>
+);

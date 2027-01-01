@@ -28,9 +28,13 @@ const ContentSchema = new mongoose.Schema({
   error: { type: String },
   // Written by AI, for the owner.
   aiSummary: { type: String },
-  // The site gave only a title and description.
   // The picture a web page gives to link previews.
   image: { type: String },
+  // How the text of a file begins.
+  excerpt: { type: String },
+  // What is happening while the status is `processing`.
+  stage: { type: String },
+  // The site gave only a title and description.
   isPartial: { type: Boolean, default: false },
   // Raised for every attempt so the ML service can reject stale ones.
   generation: { type: Number, default: 0 },
@@ -41,6 +45,7 @@ const ContentSchema = new mongoose.Schema({
 }, { timestamps: true });
 
 ContentSchema.index({ user: 1, createdAt: -1 });
+ContentSchema.index({ user: 1, lastOpenedAt: -1 });
 ContentSchema.index({ sharedWith: 1, createdAt: -1 });
 ContentSchema.index({ isPublic: 1, createdAt: -1 }, { partialFilterExpression: { isPublic: true } });
 ContentSchema.index({ status: 1, updatedAt: 1 });

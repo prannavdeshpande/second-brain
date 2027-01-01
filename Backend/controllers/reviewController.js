@@ -2,6 +2,7 @@ const Content = require('../models/Content');
 const Folder = require('../models/Folder');
 const Note = require('../models/Note');
 const User = require('../models/User');
+const { pickHighlight } = require('../services/highlights');
 const { HttpError, str } = require('../utils/http');
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -26,6 +27,7 @@ exports.getReview = async (req, res) => {
     Content.find({ ...mine, createdAt: { $lt: old }, $or: [{ lastOpenedAt: null }, { lastOpenedAt: { $lt: old } }] }, brief)
       .sort({ lastOpenedAt: 1, createdAt: 1 }).limit(1).lean(),
   ]);
+  const spotlight = await pickHighlight(req.user._id);
   projects.sort((a, b) => (a.deadline ?? Infinity) - (b.deadline ?? Infinity) || a.name.localeCompare(b.name));
   res.json({
     success: true,
@@ -34,6 +36,7 @@ exports.getReview = async (req, res) => {
       toDistill: { count: distillCount, items: distillItems },
       projects,
       resurface: forgotten[0] ?? null,
+      spotlight,
     },
   });
 };
