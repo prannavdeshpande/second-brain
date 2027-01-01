@@ -67,8 +67,8 @@ export const ChatAnswer: React.FC<{ message: ChatMessage }> = ({ message }) => {
               aria-pressed={picked === index}
               onClick={() => setPicked(picked === index ? null : index)}
               className={cn(
-                "mx-0.5 rounded-sm px-1.5 py-0.5 text-xs font-medium",
-                picked === index ? "bg-button text-button-foreground" : "bg-hover text-primary hover:opacity-80",
+                "mx-0.5 rounded-sm border border-border px-1.5 py-0.5 text-xs font-medium",
+                picked === index ? "bg-button text-button-foreground" : "bg-card text-primary hover:bg-hover",
               )}
             >
               {index}

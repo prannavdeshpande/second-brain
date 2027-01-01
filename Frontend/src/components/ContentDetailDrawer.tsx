@@ -69,7 +69,7 @@ export const ContentDetailDrawer: React.FC<ContentDetailDrawerProps> = ({ item, 
             <section className="space-y-2">
               <h3 className="text-sm text-subtle-foreground">You highlighted</h3>
               <p dir="auto" className="font-headline text-xl font-medium">
-                <mark className="box-decoration-clone bg-highlight px-0.5 text-highlight-foreground">{item.highlight}</mark>
+                <mark className="marker">{item.highlight}</mark>
               </p>
               {(item.highlightCount ?? 0) > 1 && (
                 <Link to={`/library/${item._id}`} className="text-sm text-muted-foreground underline underline-offset-4">All {item.highlightCount} highlights</Link>

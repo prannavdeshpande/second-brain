@@ -81,12 +81,27 @@
     @apply bg-background font-sans text-base text-foreground antialiased;
   }
 
+  /* Hints must be readable too: Tailwind's own grey is too faint on white. */
+  input::placeholder, textarea::placeholder {
+    color: hsl(var(--subtle-foreground));
+    opacity: 1;
+  }
+
   h1, h2 {
     @apply font-headline font-semibold;
   }
 }
 
 @layer components {
+  /* A text marker. It starts a little lower than the letters' box, so it never covers the line above. */
+  .marker {
+    padding-inline: 0.14em;
+    color: hsl(var(--highlight-foreground));
+    background: linear-gradient(transparent 15%, hsl(var(--highlight)) 15%);
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+  }
+
   .surface-card {
     @apply rounded-lg border border-border bg-card;
   }
@@ -98,4 +113,11 @@
 
 button:disabled {
   @apply cursor-not-allowed bg-hover text-subtle-foreground opacity-100;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after {
+    animation-duration: 1ms !important;
+    transition-duration: 1ms !important;
+  }
 }

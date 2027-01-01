@@ -30,7 +30,7 @@ const Spotlight: React.FC<{ review: Review; items: ContentItem[] }> = ({ review,
     <section aria-label={spotlight ? "One of your highlights" : "From something you saved"} className="space-y-4">
       <p className="text-sm text-subtle-foreground">{spotlight ? "One of your highlights" : "In short, from something you saved"}</p>
       <blockquote dir="auto" className="max-w-[30ch] break-words font-headline text-2xl font-medium sm:text-quote">
-        {spotlight ? <mark className="box-decoration-clone bg-highlight px-1 text-highlight-foreground">{text}</mark> : text}
+        {spotlight ? <mark className="marker">{text}</mark> : text}
       </blockquote>
       <p className="text-muted-foreground"><span dir="auto">{shown.title}</span></p>
       <div className="flex gap-2">
