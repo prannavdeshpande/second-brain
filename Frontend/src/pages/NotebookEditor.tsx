@@ -156,7 +156,7 @@ const NotebookEditor: React.FC = () => {
 
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
         <section className="min-w-0 space-y-4">
-          <Input aria-label="Title" value={current.title} maxLength={200} onChange={(e) => change({ title: e.target.value })} className="h-auto py-2 font-headline text-2xl font-bold md:text-3xl" />
+          <Input aria-label="Title" value={current.title} maxLength={200} onChange={(e) => change({ title: e.target.value })} className="h-auto py-2 font-headline text-2xl font-semibold md:text-3xl" />
           <Textarea aria-label="Short introduction" rows={2} maxLength={2000} placeholder="A sentence or two about this (optional)" value={current.intro} onChange={(e) => change({ intro: e.target.value })} className="text-base" />
           <div className="surface-card">
             <div className="flex gap-1 border-b border-border p-2">
@@ -175,12 +175,12 @@ const NotebookEditor: React.FC = () => {
 
         <aside className="min-w-0 space-y-6">
           <section className="surface-card space-y-3 p-4">
-            <h2 className="text-lg font-bold">Notes in this notebook</h2>
+            <h2 className="text-lg font-semibold">Notes in this notebook</h2>
             {current.items.length === 0 && <p className="text-sm text-muted-foreground">Add notes from your library below.</p>}
             <ul className="space-y-2">
               {current.items.map((item, index) => (
                 <li key={item._id} className="space-y-1 border-b border-border pb-2 last:border-0">
-                  <Link to={`/library/${item._id}`} className="block truncate font-bold hover:text-primary">{item.title}</Link>
+                  <Link to={`/library/${item._id}`} className="block truncate font-semibold hover:text-primary">{item.title}</Link>
                   <div className="flex items-center">
                     <Button size="sm" variant="ghost" className="mr-auto px-1" onClick={() => { setPreview(false); change({ draft: `${current.draft.trimEnd()}${current.draft.trim() ? "\n\n" : ""}${excerpt(item)}\n` }); }}>
                       <Quote className="h-4 w-4" /> Add to draft
@@ -199,7 +199,7 @@ const NotebookEditor: React.FC = () => {
                   <button
                     type="button"
                     disabled={current.items.length >= 50}
-                    className="flex w-full items-center gap-2 rounded px-2 py-2 text-left text-sm hover:bg-surface-container"
+                    className="flex w-full items-center gap-2 rounded px-2 py-2 text-left text-sm hover:bg-card"
                     onClick={async () => {
                       // The list has no highlights, so save to get the item with its layers.
                       const next = { ...current, items: [...current.items, { ...item, summary: "", highlights: [] }] };
@@ -223,7 +223,7 @@ const NotebookEditor: React.FC = () => {
           </section>
 
           <section className="surface-card space-y-3 p-4">
-            <h2 className="text-lg font-bold">Share</h2>
+            <h2 className="text-lg font-semibold">Share</h2>
             {notebook.share ? (
               <>
                 {url ? (

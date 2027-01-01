@@ -100,10 +100,10 @@ export const FolderDialog: React.FC<FolderDialogProps> = ({
           <fieldset className="space-y-2">
             <legend className="text-sm font-medium">Type</legend>
             {FOLDER_KINDS.map((option) => (
-              <label key={option.kind} className="flex cursor-pointer gap-3 rounded border border-border p-3 has-[:checked]:border-primary has-[:checked]:bg-surface-container">
+              <label key={option.kind} className="flex cursor-pointer gap-3 rounded border border-border p-3 has-[:checked]:border-primary has-[:checked]:bg-card">
                 <input type="radio" name="folder-kind" checked={kind === option.kind} onChange={() => setKind(option.kind)} className="mt-1 accent-[hsl(var(--primary))]" />
                 <span>
-                  <span className="block font-bold">{option.label}</span>
+                  <span className="block font-semibold">{option.label}</span>
                   <span className="text-sm text-muted-foreground">{option.hint}</span>
                 </span>
               </label>
@@ -125,7 +125,7 @@ export const FolderDialog: React.FC<FolderDialogProps> = ({
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={submitting}>
               Cancel
             </Button>
-            <Button type="submit" variant="hero" disabled={submitting}>
+            <Button type="submit" disabled={submitting}>
               {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
               {isEdit ? "Save folder" : "Create folder"}
             </Button>

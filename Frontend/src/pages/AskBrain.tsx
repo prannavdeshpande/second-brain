@@ -136,7 +136,7 @@ const AskBrain: React.FC = () => {
               {list}
             </SheetContent>
           </Sheet>
-          <h1 dir="auto" className="min-w-0 flex-1 truncate text-xl font-bold">
+          <h1 dir="auto" className="min-w-0 flex-1 truncate text-xl font-semibold">
             {chatId ? chats.data?.find((c) => c._id === chatId)?.title ?? chat.data?.title ?? "Chat" : "New chat"}
           </h1>
           {chatId && <Button variant="ghost" size="sm" className="lg:hidden" onClick={() => open(null)}><Plus className="h-4 w-4" /> New</Button>}
@@ -147,7 +147,7 @@ const AskBrain: React.FC = () => {
           {chatId && chat.isLoading && <PageState />}
           {empty && (
             <div className="space-y-4 pt-[12vh]">
-              <h2 className="text-3xl font-bold">What do you want to know?</h2>
+              <h2 className="text-3xl font-semibold">What do you want to know?</h2>
               <p className="max-w-prose text-muted-foreground">
                 {total === 0
                   ? "Save something first, and you can ask questions about it here."
@@ -158,7 +158,7 @@ const AskBrain: React.FC = () => {
               ) : (
                 <div className="flex flex-col items-start gap-2">
                   {suggestions.map((s) => (
-                    <button key={s} type="button" onClick={() => void send(s)} className="rounded-lg border border-border px-4 py-2 text-left text-sm hover:border-primary">
+                    <button key={s} type="button" onClick={() => void send(s)} className="rounded-lg border border-border px-4 py-2 text-left text-sm hover:border-border-strong">
                       {s}
                     </button>
                   ))}
@@ -180,7 +180,7 @@ const AskBrain: React.FC = () => {
               </p>
             </div>
           )}
-          {error && <p role="alert" className="rounded-lg border border-destructive/50 p-4 text-sm">{error}</p>}
+          {error && <p role="alert" className="rounded-lg border border-destructive p-4 text-sm">{error}</p>}
           <div ref={end} />
         </div>
 
@@ -194,7 +194,7 @@ const AskBrain: React.FC = () => {
               <Button type="button" size="sm" variant="ghost" onClick={() => open(null)}>Ask everything</Button>
             </p>
           )}
-          <div className="flex items-end gap-2 rounded-xl border border-border-strong bg-surface-low p-2 focus-within:border-primary">
+          <div className="flex items-end gap-2 rounded-xl border border-border-strong bg-card p-2 focus-within:border-primary">
             <label htmlFor="ask-input" className="sr-only">Your question</label>
             <textarea
               ref={box}
@@ -240,7 +240,7 @@ const AskBrain: React.FC = () => {
 };
 
 const Question: React.FC<{ text: string }> = ({ text }) => (
-  <p dir="auto" className="ml-auto w-fit max-w-[85%] whitespace-pre-wrap break-words rounded-2xl bg-surface-high px-4 py-2.5 text-base">{text}</p>
+  <p dir="auto" className="ml-auto w-fit max-w-[85%] whitespace-pre-wrap break-words rounded-xl bg-hover px-4 py-2.5 text-base">{text}</p>
 );
 
 export default AskBrain;

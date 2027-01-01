@@ -20,13 +20,13 @@ const QUESTIONS: Array<{ q: string; a: React.ReactNode }> = [
 const Faq: React.FC = () => (
   <div className="mx-auto max-w-3xl space-y-6">
     <header className="space-y-2">
-      <h1 className="text-3xl font-bold">Questions and answers</h1>
+      <h1 className="text-3xl font-semibold">Questions and answers</h1>
       <p className="text-muted-foreground">New here? The first two answers are enough to begin.</p>
     </header>
     <div className="surface-card divide-y divide-border">
       {QUESTIONS.map(({ q, a }, index) => (
         <details key={q} open={index < 2} className="p-4">
-          <summary className="cursor-pointer text-lg font-bold">{q}</summary>
+          <summary className="cursor-pointer text-lg font-semibold">{q}</summary>
           <p className="mt-2 max-w-prose leading-relaxed">{a}</p>
         </details>
       ))}

@@ -75,6 +75,7 @@ function buildQueryString(params?: ContentQueryParams): string {
   if (params.type && params.type !== "all") sp.set("type", params.type);
   if (params.folder) sp.set("folder", params.folder);
   if (params.favorite) sp.set("favorite", "true");
+  if (params.sort) sp.set("sort", params.sort);
   if (params.page && params.page > 1) sp.set("page", String(params.page));
   if (params.limit) sp.set("limit", String(params.limit));
   const qs = sp.toString();
@@ -312,6 +313,7 @@ export const contentApi = {
   summarize: (id: string) =>
     apiRequest<ApiSuccess<{ aiSummary: string }>>(`/api/content/${id}/summary`, { method: "POST" }),
   text: (id: string) => apiRequest<ApiSuccess<{ text: string; truncated: boolean }>>(`/api/content/${id}/text`),
+  cover: (id: string) => apiDownloadBlob(`/api/content/${id}/cover`),
   download: (id: string) => apiDownloadBlob(`/api/content/${id}/download`),
   listShares: (id: string) =>
     apiRequest<ApiSuccess<ShareRecipient[]>>(`/api/content/${id}/share`),

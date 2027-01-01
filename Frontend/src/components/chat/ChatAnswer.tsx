@@ -68,7 +68,7 @@ export const ChatAnswer: React.FC<{ message: ChatMessage }> = ({ message }) => {
               onClick={() => setPicked(picked === index ? null : index)}
               className={cn(
                 "mx-0.5 rounded-sm px-1.5 py-0.5 text-xs font-medium",
-                picked === index ? "bg-primary-container text-primary-on-container" : "bg-surface-high text-primary hover:opacity-80",
+                picked === index ? "bg-button text-button-foreground" : "bg-hover text-primary hover:opacity-80",
               )}
             >
               {index}
@@ -106,7 +106,7 @@ export const ChatAnswer: React.FC<{ message: ChatMessage }> = ({ message }) => {
         </ul>
       )}
       {shown && (
-        <blockquote className="max-w-prose space-y-2 rounded-lg border border-border bg-surface-low p-4 text-sm">
+        <blockquote className="max-w-prose space-y-2 rounded-lg border border-border bg-card p-4 text-sm">
           <p dir="auto" className="text-muted-foreground">“{shown.snippet}{shown.snippet.length >= 300 && "…"}”</p>
           <Link to={`/view/${shown.contentId}`} className="font-medium text-primary underline underline-offset-2">Open this item</Link>
         </blockquote>

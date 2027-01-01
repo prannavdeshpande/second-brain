@@ -1,5 +1,7 @@
 """Indexes one piece of content, safely against cancellation and retries."""
 import logging
+import shutil
+import tempfile
 import threading
 import time
 from collections import OrderedDict
@@ -7,6 +9,7 @@ from contextlib import contextmanager
 
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 
+from covers import make_cover
 from errors import ExtractionError, Superseded, TemporaryError
 from extract import Document, extract_file
 from url_handler import extract_url
@@ -26,6 +29,12 @@ def join_chunks(chunks: list[str]) -> str:
         # The splitter trims chunks, so a break between two that don't overlap was lost.
         text += chunk[shared:] if shared >= 10 else ("\n\n" if text else "") + chunk
     return text
+
+
+def _beginning(text: str) -> str:
+    """The first lines, for a card. Line breaks stay, because they show what is a list."""
+    lines = (" ".join(line.split()) for line in text[:2000].splitlines())
+    return "\n".join(line for line in lines if line)[:300]
 
 
 class Coordinator:
@@ -85,10 +94,12 @@ class Ingestor:
         self.store = store
         self.storage = storage
         self.coordinator = Coordinator()
+        self.stages: dict[str, str] = {}  # what is being done to an item right now
 
     def ingest(self, *, user_id, content_id, generation, url=None, path=None, filename=None,
                language=None) -> dict:
-        with self.coordinator.attempt(content_id, generation) as check:
+        with self.coordinator.attempt(content_id, generation) as check, self._stage(content_id) as stage:
+            stage("reading")
             if url:
                 content_type, documents = extract_url(url, self.ai)
             else:
@@ -96,13 +107,43 @@ class Ingestor:
             check()
             chunks = self._chunks(documents, url or filename)
             stored = None if url else self.storage.put(path, user_id, content_id, filename)
+            stage("indexing")
             self.store.replace(user_id, content_id, chunks, check)
+            stage("summarizing")
             return {
                 "type": content_type, "s3_path": stored, "chunks": len(chunks),
                 "partial": any(d.metadata.get("partial") for d in documents),
                 "image": next((d.metadata["image"] for d in documents if d.metadata.get("image")), None),
+                "excerpt": None if url else _beginning(documents[0].text),
                 "summary": self._summary([d.text for d in documents], language),
             }
+
+    @contextmanager
+    def _stage(self, content_id):
+        try:
+            yield lambda name: self.stages.update({content_id: name})
+        finally:
+            self.stages.pop(content_id, None)
+
+    def cover(self, *, user_id, content_id, extension) -> bytes | None:
+        """A picture of an uploaded file, made the first time it is asked for."""
+        if picture := self.storage.cover(user_id, content_id):
+            return picture
+        # Held, so that a deleted item can't get a cover again.
+        with self.coordinator.hold(content_id):
+            original = self.storage.open(user_id, content_id)
+            if original is None:
+                return None
+            with tempfile.NamedTemporaryFile() as tmp:
+                try:
+                    shutil.copyfileobj(original, tmp)
+                finally:
+                    original.close()
+                tmp.flush()
+                picture = make_cover(tmp.name, extension)
+            if picture:
+                self.storage.put_cover(picture, user_id, content_id)
+            return picture
 
     def summarize(self, *, user_id, content_id, language=None, focus="") -> str | None:
         """A new summary of something indexed before. None if there is nothing to summarize."""

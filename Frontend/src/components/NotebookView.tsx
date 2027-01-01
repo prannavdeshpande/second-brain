@@ -7,7 +7,7 @@ import type { PublicNotebook } from "@/types/api";
 export const NotebookView: React.FC<{ notebook: PublicNotebook }> = ({ notebook }) => (
   <article className="space-y-8">
     <header className="space-y-3">
-      <h1 className="break-words text-4xl font-bold">{notebook.title}</h1>
+      <h1 className="break-words text-4xl font-semibold">{notebook.title}</h1>
       <p className="text-sm text-muted-foreground">
         By {notebook.author}, {new Date(notebook.updatedAt).toLocaleDateString(undefined, { dateStyle: "long" })}
       </p>
@@ -16,12 +16,12 @@ export const NotebookView: React.FC<{ notebook: PublicNotebook }> = ({ notebook 
     {notebook.draft.trim() && <div className="max-w-prose break-words"><Markdown text={notebook.draft} /></div>}
     {notebook.items.length > 0 && (
       <section className="space-y-4">
-        <h2 className="text-2xl font-bold">Notes and sources</h2>
+        <h2 className="text-2xl font-semibold">Notes and sources</h2>
         {notebook.items.map((item, index) => {
           const url = item.url && safeHttpUrl(item.url);
           return (
             <div key={index} className="surface-card space-y-3 p-5">
-              <h3 className="break-words text-lg font-bold">
+              <h3 className="break-words text-lg font-semibold">
                 {url ? <a href={url} target="_blank" rel="noopener noreferrer" className="text-primary underline">{item.title}</a> : item.title}
               </h3>
               {item.summary && <p className="max-w-prose whitespace-pre-wrap break-words">{item.summary}</p>}
@@ -32,7 +32,7 @@ export const NotebookView: React.FC<{ notebook: PublicNotebook }> = ({ notebook 
               )}
               {item.text && (
                 <details>
-                  <summary className="cursor-pointer text-sm font-bold text-primary">Read the whole note</summary>
+                  <summary className="cursor-pointer text-sm font-semibold text-primary">Read the whole note</summary>
                   <div className="mt-3 max-w-prose break-words"><Markdown text={item.text} /></div>
                 </details>
               )}

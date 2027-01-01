@@ -77,7 +77,7 @@ export const ChatList: React.FC<ChatListProps> = ({ chats, activeId, onOpen }) =
               {(i === 0 || groupOf(chats[i - 1].updatedAt) !== group) && (
                 <li className="px-2 pb-1 pt-3 text-xs text-muted-foreground">{group}</li>
               )}
-              <li className={cn("group flex items-center rounded", chat._id === activeId ? "bg-surface-high" : "hover:bg-surface-container")}>
+              <li className={cn("group flex items-center rounded", chat._id === activeId ? "bg-hover" : "hover:bg-card")}>
                 {renaming?.id === chat._id ? (
                   <Input
                     autoFocus

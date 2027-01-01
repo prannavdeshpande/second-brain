@@ -213,6 +213,7 @@ Errors: `400` new password invalid, `403` current password wrong, `429`.
 | [`POST /api/content/:id/cancel`](#cancel-and-retry) | Owner |
 | [`POST /api/content/:id/retry`](#cancel-and-retry) | Owner |
 | [`POST /api/content/preview`](#link-preview) | Any signed-in user |
+| [`GET /api/content/:id/cover`](#covers) | Everyone who can see the item |
 | [`GET /api/content/:id/text`](#read-in-the-app) | Everyone who can see the item |
 | [`POST /api/content/:id/summary`](#ai-summary) | Owner |
 | [`GET /api/content/:id/share`](#sharing-and-public-content) | Owner |
@@ -264,11 +265,20 @@ An item **you own**:
 | `error` | Only present after a failed attempt |
 | `aiSummary` | Missing if there is none. See [AI summary](#ai-summary) |
 | `image` | A web page's own preview picture, if it has one. Also in other people's items |
+| `excerpt` | How the text of a file begins, at most 300 characters. Missing for links and older items. Also in other people's items |
+| `highlight`, `highlightCount` | One passage the owner highlighted, and how many there are. Missing if there are none |
+| `stage` | While `status` is `processing`: `reading`, `indexing` or `summarizing`. Can be missing |
 | `isPartial` | The link gave only a title and description |
 | `isFavorite` | The owner's own favorite. You can't favorite other people's items |
 | `folder` | A folder `_id`, or `null` |
 | `sharedWith` | User ids. Emails are in `GET /api/content/:id/share` |
 | `owner` | Can be missing if that account has just been deleted |
+
+### Covers
+
+`GET /api/content/:id/cover` → a WebP picture up to 640 pixels wide: a small version of a photo, or the first page of a
+PDF. It needs the token like every request, so load it with `fetch`, not with `<img src>`. `404` for every other type,
+and for files that can't be drawn; `503` for a moment's trouble. For links use `image`.
 
 ### Read in the app
 
@@ -337,8 +347,9 @@ When the server refuses a large upload early, browsers may report a network erro
 | `type` | All | One `contentType` **or** `fileType`: `file`, `youtube`, `pdf`... There is no "all images" value |
 | `folder` | Your own only | A folder `_id`, or `none` for items without one |
 | `favorite` | Your own only | `true` or `false` |
+| `sort` | Your own only | `created` (default) or `opened`: last opened first, leaving out items never opened |
 
-Filters combine with AND. The order is always newest first by `createdAt`.
+Filters combine with AND. The order is newest first by `createdAt` unless `sort` says otherwise.
 
 ```json
 { "success": true, "count": 50, "total": 132, "page": 1, "pages": 3, "data": [] }
@@ -586,7 +597,8 @@ Errors: `400`, `404`, `409` already shared, or not shared, `413` too large to sh
 
 - Review: `inbox` (items in no folder) and `toDistill` (items without a summary, favourites first), each
   `{ "count": 12, "items": [...] }` with at most 10 items; `projects`, the active ones by deadline; and
-  `resurface`, one item not opened for 21 days or `null`.
+  `resurface`, one item not opened for 21 days or `null`. `spotlight` is one of the person's own highlights, another
+  each day: `{ "_id", "title", "contentType", "fileType", "quote" }`, or `null` if they have none.
 - A topic is a tag on at least two items:
   `{ "topic": "design", "reason": "3 items, none summarized yet", "question": "...", "contentIds": [] }`.
   The reason is counted from the person's content, not written by AI.

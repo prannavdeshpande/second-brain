@@ -1,4 +1,5 @@
 import io
+import shutil
 import sys
 import threading
 import time
@@ -83,7 +84,7 @@ def test_refuses_to_start_without_key(monkeypatch):
 def test_file_round_trip(service):
     assert upload(service).json() == {
         "type": "file", "s3_path": "local://originals/u1/c1/note.txt", "chunks": 1,
-        "partial": False, "image": None, "summary": None}
+        "partial": False, "image": None, "excerpt": "hello world", "summary": None}
     result = ask(service)
     assert result["answer"] == "hello world"
     assert result["sources"][0]["content_id"] == "c1"
@@ -298,7 +299,7 @@ def test_s3_storage(tmp_path):
             return {"Body": BytesIO(self.objects[Key])}
 
         def delete_object(self, Bucket, Key):
-            del self.objects[Key]
+            self.objects.pop(Key, None)  # S3 doesn't mind a missing one
 
     source = tmp_path / "upload"
     source.write_bytes(b"data")
@@ -794,3 +795,66 @@ def test_shared_chatgpt_chats(monkeypatch, service):
     with pytest.raises(ExtractionError, match="No messages"):
         url_handler.extract_url(link)
     assert url_handler.chat_id("https://chatgpt.com/") is None and url_handler.chat_id("https://a.com/share/" + key) is None
+
+
+def png(size=(1000, 500), mode="RGBA"):
+    from PIL import Image
+
+    out = io.BytesIO()
+    Image.new(mode, size, (255, 0, 0, 0) if mode == "RGBA" else "blue").save(out, "PNG")
+    return out.getvalue()
+
+
+def test_covers(service, tmp_path):
+    from PIL import Image
+    from pypdf import PdfWriter
+
+    def cover(cid, extension, user="u1"):
+        return service.get(f"/content/{user}/{cid}/cover", params={"extension": extension})
+
+    pdf = PdfWriter()
+    pdf.add_blank_page(300, 400)
+    out = io.BytesIO()
+    pdf.write(out)
+    files = service.app.state.storage
+    for cid, name, content in (("p1", "a.png", png()), ("d1", "a.pdf", out.getvalue()), ("b1", "b.png", b"broken")):
+        (tmp_path / "f").write_bytes(content)
+        files.put(str(tmp_path / "f"), "u1", cid, name)
+    picture = cover("p1", "png")
+    image = Image.open(io.BytesIO(picture.content))
+    assert picture.headers["content-type"] == "image/webp" and image.size == (640, 320)
+    assert min(image.convert("RGB").getpixel((5, 5))) > 250  # transparent becomes white, not black
+    assert Image.open(io.BytesIO(cover("d1", "pdf").content)).size == (640, 854)
+    assert cover("b1", "png").status_code == 404 and cover("nothing", "pdf").status_code == 404
+    assert cover("p1", "png", user="u2").status_code == 404
+    assert cover("p1", "../x").status_code == 422
+    shutil.rmtree(files.root / "originals/u1/p1")  # kept, so not made again
+    assert cover("p1", "png").content == picture.content
+    service.delete("/content/u1/p1?generation=1")
+    assert cover("p1", "png").status_code == 404
+
+
+def test_pictures_that_would_fill_the_memory_are_skipped(monkeypatch, tmp_path):
+    import covers
+
+    (tmp_path / "f").write_bytes(png())
+    monkeypatch.setattr(covers, "MAX_PIXELS", 1000)
+    assert covers.make_cover(str(tmp_path / "f"), "png") is None
+
+
+def test_stage_tells_what_is_happening(service, monkeypatch):
+    seen = []
+
+    def slow(path, filename, ai):
+        seen.append(service.get("/content/u1/c1/stage").json()["stage"])
+        return [Document("text")]
+
+    monkeypatch.setattr(ingest, "extract_file", slow)
+    upload(service)
+    assert seen == ["reading"] and service.get("/content/u1/c1/stage").json() == {"stage": None}
+
+
+def test_the_beginning_of_a_file_is_kept_for_its_card(service):
+    text = "# Title\n\n- one   two\n- three\n" + "word " * 200
+    assert upload(service, text).json()["excerpt"].startswith("# Title\n- one two\n- three\nword word")
+    assert len(upload(service, text, generation=2).json()["excerpt"]) == 300

@@ -17,7 +17,7 @@ import { ALLOWED_EXTENSIONS, MAX_FILE_SIZE_BYTES, formatBytes } from "@/lib/form
 const SECTIONS = [
   {
     id: "ingestion",
-    title: "Adding & Indexing Content",
+    title: "Saving things",
     icon: FileUp,
     items: [
       {
@@ -30,7 +30,7 @@ const SECTIONS = [
       },
       {
         heading: "Markdown notes",
-        body: "Use the Write Note tab to compose Markdown notes saved directly as indexed .md files inside your library.",
+        body: "Use the Write Note tab to compose Markdown notes kept in your library.",
       },
       {
         heading: "Background processing statuses",
@@ -40,7 +40,7 @@ const SECTIONS = [
   },
   {
     id: "ask-ai",
-    title: "Ask My Brain",
+    title: "Chats",
     icon: Sparkles,
     items: [
       {
@@ -68,7 +68,7 @@ const SECTIONS = [
       },
       {
         heading: "Tags & Favorites",
-        body: "Tag items with comma-separated keywords to filter your library and connect nodes in the Knowledge Graph. Star items to pin them as favorites.",
+        body: "Tag items with comma-separated keywords to filter your library and connect items on the Map. Star items to pin them as favorites.",
       },
       {
         heading: "Sharing & Public visibility",
@@ -78,7 +78,7 @@ const SECTIONS = [
   },
   {
     id: "graph",
-    title: "Knowledge Graph",
+    title: "Map",
     icon: Network,
     items: [
       {
@@ -87,7 +87,7 @@ const SECTIONS = [
       },
       {
         heading: "Accessible fallback",
-        body: "Switch to the Index view anytime (auto-enabled when prefers-reduced-motion is set) for a keyboard-navigable list.",
+        body: "The list button shows the same items as a list, which works with the keyboard.",
       },
     ],
   },
@@ -109,10 +109,12 @@ const SECTIONS = [
 ];
 
 const SHORTCUTS = [
-  { keys: "⌘K / Ctrl K", action: "Open global command palette" },
-  { keys: "Enter", action: "Submit question in Ask My Brain" },
-  { keys: "Shift + Enter", action: "Insert newline in Ask My Brain prompt" },
-  { keys: "Esc", action: "Close open dialogs, drawers, or palette" },
+  { keys: "⌘K / Ctrl K", action: "Search your notes, ask, or go somewhere" },
+  { keys: "C", action: "Save something" },
+  { keys: "⌘V / Ctrl V", action: "Save the link you copied, from any page" },
+  { keys: "Enter", action: "Send a question in a chat" },
+  { keys: "Shift + Enter", action: "New line in a question" },
+  { keys: "Esc", action: "Close what is open" },
 ];
 
 const Documentation: React.FC = () => {
@@ -125,7 +127,7 @@ const Documentation: React.FC = () => {
             <BookOpen className="h-3.5 w-3.5" />
             Platform Guide
           </div>
-          <h1 className="font-headline text-[28px] font-semibold leading-[34px] tracking-[-0.4px] text-foreground">
+          <h1 className="font-headline text-3xl font-semibold text-foreground">
             Documentation
           </h1>
           <p className="max-w-2xl text-sm text-muted-foreground">
@@ -136,12 +138,12 @@ const Documentation: React.FC = () => {
         <div className="flex items-center gap-2">
           <Link to="/upload">
             <Button variant="outline" size="sm">
-              <FileUp className="h-4 w-4" /> Upload Source
+              <FileUp className="h-4 w-4" /> Save something
             </Button>
           </Link>
           <Link to="/ask">
-            <Button variant="hero" size="sm">
-              Ask My Brain <ArrowRight className="h-4 w-4" />
+            <Button size="sm">
+              Start a chat <ArrowRight className="h-4 w-4" />
             </Button>
           </Link>
         </div>
@@ -150,8 +152,8 @@ const Documentation: React.FC = () => {
       {/* Main Layout */}
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
         {/* Table of contents */}
-        <aside className="rounded-lg border border-border bg-surface-low p-4 lg:sticky lg:top-20 lg:col-span-3">
-          <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+        <aside className="rounded-lg border border-border bg-card p-4 lg:sticky lg:top-20 lg:col-span-3">
+          <p className="mb-2 text-xs font-semibold text-muted-foreground">
             Contents
           </p>
           <nav className="flex flex-col gap-1" aria-label="Documentation sections">
@@ -159,7 +161,7 @@ const Documentation: React.FC = () => {
               <a
                 key={s.id}
                 href={`#${s.id}`}
-                className="flex items-center gap-2 rounded px-2.5 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-surface-high hover:text-foreground"
+                className="flex items-center gap-2 rounded px-2.5 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
               >
                 <s.icon className="h-3.5 w-3.5 shrink-0 text-primary" />
                 <span className="truncate">{s.title}</span>
@@ -167,7 +169,7 @@ const Documentation: React.FC = () => {
             ))}
             <a
               href="#shortcuts"
-              className="flex items-center gap-2 rounded px-2.5 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-surface-high hover:text-foreground"
+              className="flex items-center gap-2 rounded px-2.5 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
             >
               <Keyboard className="h-3.5 w-3.5 shrink-0 text-primary" />
               <span>Keyboard Shortcuts</span>
@@ -181,10 +183,10 @@ const Documentation: React.FC = () => {
             <section
               key={section.id}
               id={section.id}
-              className="scroll-mt-20 overflow-hidden rounded-lg border border-border bg-surface-low"
+              className="scroll-mt-20 overflow-hidden rounded-lg border border-border bg-card"
             >
               <header className="flex items-center gap-2.5 border-b border-border px-5 py-4">
-                <span className="flex h-8 w-8 items-center justify-center rounded bg-surface-high text-primary">
+                <span className="flex h-8 w-8 items-center justify-center rounded bg-hover text-primary">
                   <section.icon className="h-4 w-4" />
                 </span>
                 <h2 className="font-headline text-lg font-semibold text-foreground">
@@ -207,10 +209,10 @@ const Documentation: React.FC = () => {
           {/* Shortcuts */}
           <section
             id="shortcuts"
-            className="scroll-mt-20 overflow-hidden rounded-lg border border-border bg-surface-low"
+            className="scroll-mt-20 overflow-hidden rounded-lg border border-border bg-card"
           >
             <header className="flex items-center gap-2.5 border-b border-border px-5 py-4">
-              <span className="flex h-8 w-8 items-center justify-center rounded bg-surface-high text-primary">
+              <span className="flex h-8 w-8 items-center justify-center rounded bg-hover text-primary">
                 <Keyboard className="h-4 w-4" />
               </span>
               <h2 className="font-headline text-lg font-semibold text-foreground">

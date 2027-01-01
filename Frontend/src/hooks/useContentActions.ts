@@ -30,6 +30,11 @@ export function useContentActions() {
   const openDetail = (item: ContentItem) => {
     setSelectedItem(item);
     setDetailOpen(true);
+    // Fetching it counts as opening it, for "Pick up where you left off", and brings its highlights.
+    void contentApi.get(item._id).then(({ data }) => {
+      setSelectedItem((now) => (now?._id === data._id ? data : now));
+      void queryClient.invalidateQueries({ queryKey: ["content", "opened"] });
+    }, () => {});
   };
 
   const handleToggleFavorite = async (item: ContentItem) => {
@@ -58,7 +63,7 @@ export function useContentActions() {
     try {
       const res = await contentApi.cancel(item._id);
       syncUpdatedItem(res.data);
-      toast.info("Cancelling indexing...");
+      toast.info("Stopping");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Could not cancel indexing.");
     }
@@ -68,7 +73,7 @@ export function useContentActions() {
     try {
       const res = await contentApi.retry(item._id);
       syncUpdatedItem(res.data);
-      toast.success("Re-queued for indexing");
+      toast.success("It will be read again");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Could not retry indexing.");
     }

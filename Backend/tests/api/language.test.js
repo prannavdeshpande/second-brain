@@ -1,6 +1,6 @@
 const { test, before, after, beforeEach } = require('node:test');
 const assert = require('node:assert/strict');
-const { ml, start, stop, until, newUser } = require('./helper');
+const { ml, start, stop, until, gate, newUser } = require('./helper');
 
 let request, Content;
 before(async () => {
@@ -101,4 +101,34 @@ test('everyone who can see an item can read its text in the app', async () => {
   await user.put(url).send({ isPublic: true }).expect(200);
   assert.equal((await other.get(`${url}/text`).expect(200)).body.data.text, 'extracted text');
   assert.equal((await other.get(url)).body.data.image, 'https://a.test/p.png');
+});
+
+test('covers are for photos and PDFs that the person can see', async () => {
+  const [alice, bob] = [await newUser(request), await newUser(request)];
+  const { body } = await alice.post('/api/content').field('title', 'Scan').attach('file', Buffer.from('x'), 'a.pdf').expect(201);
+  const url = `/api/content/${body.data._id}`;
+  await until(async () => (await alice.get(url)).body.data.status === 'ready', 'ready');
+  await alice.get(`${url}/cover`).expect(404);
+  ml.cover = async (call) => [200, `picture of ${new URL(call.url, 'http://x').searchParams.get('extension')}`];
+  const cover = await alice.get(`${url}/cover`).expect(200).expect('Content-Type', 'image/webp').expect('X-Content-Type-Options', 'nosniff');
+  assert.equal(cover.body.toString(), 'picture of pdf');
+  await bob.get(`${url}/cover`).expect(404);
+  ml.cover = async () => [500, {}];
+  await alice.get(`${url}/cover`).expect(503);
+});
+
+test('the stage is shown while an item is processed', async () => {
+  const alice = await newUser(request);
+  const wait = gate();
+  ml.ingest = async () => { await wait.opened; return [200, { type: 'file', s3_path: null, chunks: 1, excerpt: 'How it begins' }]; };
+  ml.stage = async () => [200, { stage: 'reading' }];
+  const { body } = await alice.post('/api/content').field('title', 'Long').attach('file', Buffer.from('x'), 'a.txt').expect(201);
+  const get = async () => (await alice.get(`/api/content/${body.data._id}`)).body.data;
+  const before = (await until(async () => { const c = await get(); return c.stage === 'reading' && c; }, 'the stage')).updatedAt;
+  ml.stage = async () => [500, {}]; // must not stop the work
+  await new Promise((resolve) => { setTimeout(resolve, 60); });
+  assert.deepEqual([(await get()).status, (await get()).updatedAt], ['processing', before]);
+  wait.open();
+  const done = await until(async () => { const c = await get(); return c.status === 'ready' && c; }, 'ready');
+  assert.deepEqual([done.stage, done.excerpt], [undefined, 'How it begins']);
 });

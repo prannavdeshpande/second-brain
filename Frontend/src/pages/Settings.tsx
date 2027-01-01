@@ -48,11 +48,11 @@ import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 
 const ACTION_META: Record<ActivityAction, { label: string; icon: React.ElementType; color: string }> = {
-  add_content: { label: "Added", icon: Plus, color: "text-emerald-400 bg-emerald-500/12" },
-  edit_content: { label: "Edited", icon: Edit3, color: "text-primary bg-surface-high" },
-  delete_content: { label: "Deleted", icon: Trash2, color: "text-rose-400 bg-rose-500/12" },
-  share_content: { label: "Shared", icon: Share2, color: "text-cyan-400 bg-cyan-500/12" },
-  favorite_content: { label: "Favorited", icon: Star, color: "text-amber-400 bg-amber-500/12" },
+  add_content: { label: "Added", icon: Plus, color: "text-success bg-hover" },
+  edit_content: { label: "Edited", icon: Edit3, color: "text-primary bg-hover" },
+  delete_content: { label: "Deleted", icon: Trash2, color: "text-destructive bg-hover" },
+  share_content: { label: "Shared", icon: Share2, color: "text-muted-foreground bg-hover" },
+  favorite_content: { label: "Favorited", icon: Star, color: "text-warning bg-hover" },
 };
 
 const PLAN_PRICES: Record<string, string> = {
@@ -265,18 +265,18 @@ const Settings: React.FC = () => {
   return (
     <div className="space-y-6 pb-10">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Settings</h1>
+        <h1 className="text-2xl font-semibold sm:text-3xl">Settings</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           Manage your profile, security, activity log, subscription, and data.
         </p>
       </div>
 
       {checkoutBanner && (
-        <div className="flex items-start gap-3 rounded-xl border border-emerald-500/35 bg-emerald-500/10 p-4 text-sm text-emerald-300">
+        <div className="flex items-start gap-3 rounded-xl border border-border bg-hover p-4 text-sm text-success">
           <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0" />
           <div className="flex-1">
             <p className="font-semibold">Checkout completed</p>
-            <p className="text-xs text-emerald-200/80">
+            <p className="text-xs text-success">
               Your plan updates automatically once Stripe confirms the webhook (usually a few seconds).
             </p>
           </div>
@@ -288,23 +288,23 @@ const Settings: React.FC = () => {
 
       <div className="grid gap-6 lg:grid-cols-12">
         {/* Profile Summary Card */}
-        <Card className="h-fit border-border/80 bg-card/85 shadow-medium lg:col-span-3">
+        <Card className="h-fit border-border bg-card lg:col-span-3">
           <CardContent className="flex flex-col items-center p-6 text-center">
-            <Avatar className="h-20 w-20 border-2 border-primary/40">
+            <Avatar className="h-20 w-20 border-2 border-border-strong">
               {user?.avatar && <AvatarImage src={user.avatar} alt={user.name} />}
-              <AvatarFallback className="bg-primary-container text-2xl font-semibold text-primary-on-container">
+              <AvatarFallback className="bg-button text-2xl font-semibold text-button-foreground">
                 {getInitials(user?.name, user?.email)}
               </AvatarFallback>
             </Avatar>
-            <h2 className="mt-4 text-lg font-bold text-foreground">{user?.name || "User"}</h2>
+            <h2 className="mt-4 text-lg font-semibold text-foreground">{user?.name || "User"}</h2>
             <p className="mt-0.5 break-all text-xs text-muted-foreground">{user?.email}</p>
-            <Badge className="mt-3 bg-primary-container capitalize text-primary-on-container">
+            <Badge className="mt-3 bg-button capitalize text-button-foreground">
               {activePlan} plan
             </Badge>
             {user?.providers && user.providers.length > 0 && (
               <div className="mt-3 flex flex-wrap justify-center gap-1.5">
                 {user.providers.map((p) => (
-                  <Badge key={p} variant="outline" className="text-[10px] capitalize">
+                  <Badge key={p} variant="outline" className="text-xs capitalize">
                     {p} linked
                   </Badge>
                 ))}
@@ -316,7 +316,7 @@ const Settings: React.FC = () => {
         {/* Tabbed Content */}
         <div className="lg:col-span-9">
           <Tabs value={tab} onValueChange={setTab} className="w-full">
-            <TabsList className="grid w-full grid-cols-2 gap-1 bg-secondary/60 p-1 sm:grid-cols-4 h-auto">
+            <TabsList className="grid w-full grid-cols-2 gap-1 bg-hover p-1 sm:grid-cols-4 h-auto">
               <TabsTrigger value="overview" className="gap-1.5 text-xs sm:text-sm">
                 <User className="h-3.5 w-3.5" /> Overview
               </TabsTrigger>
@@ -340,7 +340,7 @@ const Settings: React.FC = () => {
                   { label: "Shared", value: stats?.shared, icon: Share2 },
                   { label: "Storage", value: stats ? formatBytes(stats.storageBytes) : null, icon: HardDrive },
                 ].map((stat) => (
-                  <Card key={stat.label} className="border-border/80 bg-card/85">
+                  <Card key={stat.label} className="border-border bg-card">
                     <CardHeader className="flex flex-row items-center justify-between pb-2">
                       <CardTitle className="text-xs font-medium text-muted-foreground">
                         {stat.label}
@@ -351,7 +351,7 @@ const Settings: React.FC = () => {
                       {statsQuery.isLoading ? (
                         <Skeleton className="h-7 w-14" />
                       ) : (
-                        <p className="text-2xl font-bold tabular-nums">{stat.value ?? 0}</p>
+                        <p className="text-2xl font-semibold tabular-nums">{stat.value ?? 0}</p>
                       )}
                     </CardContent>
                   </Card>
@@ -359,7 +359,7 @@ const Settings: React.FC = () => {
               </div>
 
               <div className="grid gap-5 md:grid-cols-2">
-                <Card className="border-border/80 bg-card/85">
+                <Card className="border-border bg-card">
                   <CardHeader>
                     <CardTitle className="text-base">Top Content Types</CardTitle>
                     <CardDescription>Distribution across your library</CardDescription>
@@ -370,7 +370,7 @@ const Settings: React.FC = () => {
                     ) : (
                       stats.types.map((row) => (
                         <div key={row.name} className="flex items-center justify-between text-sm">
-                          <span className="font-mono text-xs uppercase text-foreground/90">{row.name}</span>
+                          <span className="font-mono text-xs text-foreground">{row.name}</span>
                           <Badge variant="secondary" className="tabular-nums">{row.count}</Badge>
                         </div>
                       ))
@@ -378,7 +378,7 @@ const Settings: React.FC = () => {
                   </CardContent>
                 </Card>
 
-                <Card className="border-border/80 bg-card/85">
+                <Card className="border-border bg-card">
                   <CardHeader>
                     <CardTitle className="text-base">Popular Tags</CardTitle>
                     <CardDescription>Click a tag to filter your library</CardDescription>
@@ -392,10 +392,10 @@ const Settings: React.FC = () => {
                           <Link
                             key={tag.name}
                             to={`/library?tag=${encodeURIComponent(tag.name)}`}
-                            className="inline-flex items-center gap-1.5 rounded-md border border-border bg-secondary/40 px-2.5 py-1 text-xs transition-colors hover:border-primary/40 hover:bg-primary/10 hover:text-primary"
+                            className="inline-flex items-center gap-1.5 rounded-md border border-border bg-hover px-2.5 py-1 text-xs transition-colors hover:border-border-strong hover:bg-primary-subtle hover:text-primary"
                           >
                             <span>#{tag.name}</span>
-                            <span className="tabular-nums text-[10px] opacity-75">{tag.count}</span>
+                            <span className="tabular-nums text-xs opacity-75">{tag.count}</span>
                           </Link>
                         ))}
                       </div>
@@ -407,7 +407,7 @@ const Settings: React.FC = () => {
 
             {/* ACCOUNT & SECURITY TAB */}
             <TabsContent value="account" className="mt-5 space-y-5">
-              <Card className="border-border/80 bg-card/85">
+              <Card className="border-border bg-card">
                 <CardHeader>
                   <CardTitle className="text-base">Profile details</CardTitle>
                   <CardDescription>Update how your name appears across Second Brain.</CardDescription>
@@ -428,7 +428,7 @@ const Settings: React.FC = () => {
                       <Label htmlFor="settings-email">Email</Label>
                       <Input id="settings-email" value={user?.email || ""} disabled />
                     </div>
-                    <Button type="submit" variant="hero" disabled={savingProfile}>
+                    <Button type="submit" disabled={savingProfile}>
                       {savingProfile && <Loader2 className="h-4 w-4 animate-spin" />}
                       Save profile
                     </Button>
@@ -436,7 +436,7 @@ const Settings: React.FC = () => {
                 </CardContent>
               </Card>
 
-              <Card className="border-border/80 bg-card/85">
+              <Card className="border-border bg-card">
                 <CardHeader>
                   <CardTitle className="text-base">Answer language</CardTitle>
                   <CardDescription>For AI answers and new summaries. You can always ask in any language.</CardDescription>
@@ -454,7 +454,7 @@ const Settings: React.FC = () => {
                 </CardContent>
               </Card>
 
-              <Card className="border-border/80 bg-card/85">
+              <Card className="border-border bg-card">
                 <CardHeader>
                   <CardTitle className="text-base">
                     {hasPassword ? "Change password" : "Set a password"}
@@ -514,7 +514,7 @@ const Settings: React.FC = () => {
                 </CardContent>
               </Card>
 
-              <Card className="border-border/80 bg-card/85">
+              <Card className="border-border bg-card">
                 <CardHeader>
                   <CardTitle className="text-base">Active sessions</CardTitle>
                   <CardDescription>
@@ -532,7 +532,7 @@ const Settings: React.FC = () => {
 
             {/* ACTIVITY TAB */}
             <TabsContent value="activity" className="mt-5">
-              <Card className="border-border/80 bg-card/85">
+              <Card className="border-border bg-card">
                 <CardHeader>
                   <CardTitle className="text-base">Recent activity</CardTitle>
                   <CardDescription>Latest 20 actions on your account</CardDescription>
@@ -564,7 +564,7 @@ const Settings: React.FC = () => {
                                   <span className="font-medium text-foreground">{meta.label}</span>{" "}
                                   <span className="text-muted-foreground">{entry.title || "an item"}</span>
                                 </p>
-                                <p className="text-xs text-muted-foreground/80">
+                                <p className="text-xs text-muted-foreground">
                                   {formatDate(entry.createdAt)}
                                 </p>
                               </div>
@@ -583,7 +583,7 @@ const Settings: React.FC = () => {
 
             {/* BILLING & DATA TAB */}
             <TabsContent value="billing" className="mt-5 space-y-5">
-              <Card className="border-border/80 bg-card/85">
+              <Card className="border-border bg-card">
                 <CardHeader>
                   <CardTitle className="flex items-center gap-2 text-base">
                     <CreditCard className="h-4 w-4 text-primary" />
@@ -592,20 +592,20 @@ const Settings: React.FC = () => {
                   <CardDescription>Manage your Second Brain plan and invoices via Stripe.</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
-                  <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-border bg-secondary/40 p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-border bg-hover p-4">
                     <div>
                       <p className="text-base font-semibold capitalize">{activePlan} Plan</p>
                       <p className="text-xs text-muted-foreground">
                         {user?.contentLimit === null
-                          ? "Unlimited indexed items"
-                          : `Up to ${user?.contentLimit ?? 50} indexed items`}
+                          ? "Unlimited items"
+                          : `Up to ${user?.contentLimit ?? 50} items`}
                         {user?.subscription?.currentPeriodEnd
                           ? ` · Renews ${formatDate(user.subscription.currentPeriodEnd)}`
                           : ""}
                       </p>
                     </div>
                     <div className="text-right">
-                      <p className="text-2xl font-bold">{PLAN_PRICES[activePlan] || "$0"}</p>
+                      <p className="text-2xl font-semibold">{PLAN_PRICES[activePlan] || "$0"}</p>
                       <p className="text-xs text-muted-foreground">
                         {user?.subscription?.status || "active"}
                       </p>
@@ -613,7 +613,7 @@ const Settings: React.FC = () => {
                   </div>
                   <div className="flex flex-wrap gap-2.5">
                     <Link to="/pricing">
-                      <Button variant="hero">
+                      <Button>
                         {activePlan === "free" ? "Upgrade Plan" : "Compare Plans"}
                       </Button>
                     </Link>
@@ -631,7 +631,7 @@ const Settings: React.FC = () => {
                 </CardContent>
               </Card>
 
-              <Card className="border-destructive/40 bg-card/85">
+              <Card className="border-destructive bg-card">
                 <CardHeader>
                   <CardTitle className="flex items-center gap-2 text-base text-destructive">
                     <Shield className="h-4 w-4" />
@@ -683,7 +683,7 @@ const Settings: React.FC = () => {
           <AlertDialogHeader>
             <AlertDialogTitle>Delete your account permanently?</AlertDialogTitle>
             <AlertDialogDescription>
-              This deletes your profile, folders, activity log, indexed content, and cancels any active Stripe subscription. This action cannot be undone.
+              This deletes your profile, folders, activity log, everything you saved, and cancels any active Stripe subscription. This action cannot be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
           {hasPassword && (
@@ -708,7 +708,7 @@ const Settings: React.FC = () => {
                 e.preventDefault();
                 void handleDeleteAccount();
               }}
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              className="bg-destructive text-background hover:bg-hover"
             >
               {deleteBusy && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />}
               Delete permanently

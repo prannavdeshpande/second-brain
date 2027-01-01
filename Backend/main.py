@@ -15,7 +15,7 @@ from typing import Annotated
 import uvicorn
 from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, Path, Query, UploadFile
-from fastapi.responses import JSONResponse, StreamingResponse
+from fastapi.responses import JSONResponse, Response, StreamingResponse
 from pydantic import BaseModel, Field
 
 from answer import NO_RESULTS, Answerer
@@ -84,6 +84,7 @@ def create_app(store=None, storage=None, answerer=None, api_key=None, ai=None) -
         yield
 
     app = FastAPI(title="Second Brain ML service", version="4.0.0", lifespan=lifespan)
+    app.state.storage = storage
     private = [Depends(authenticate)]
 
     def error(status, code):
@@ -134,6 +135,17 @@ def create_app(store=None, storage=None, answerer=None, api_key=None, ai=None) -
                 body.close()
 
         return StreamingResponse(stream(), media_type="application/octet-stream")
+
+    @app.get("/content/{user_id}/{content_id}/cover", dependencies=private)
+    def cover(user_id: PathId, content_id: PathId, extension: Annotated[str, Query(pattern=r"^[a-z0-9]{1,10}$")]):
+        picture = ingestor.cover(user_id=user_id, content_id=content_id, extension=extension)
+        if picture is None:
+            raise HTTPException(404, "This item has no cover")
+        return Response(picture, media_type="image/webp")
+
+    @app.get("/content/{user_id}/{content_id}/stage", dependencies=private)
+    def stage(user_id: PathId, content_id: PathId):
+        return {"stage": ingestor.stages.get(content_id)}
 
     @app.post("/preview", dependencies=private)
     def preview(request: PreviewRequest):

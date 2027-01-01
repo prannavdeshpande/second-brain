@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { useObjectUrl } from "@/hooks/useObjectUrl";
 import { contentApi } from "@/lib/api";
 import type { ContentItem } from "@/types/api";
 
@@ -24,12 +24,5 @@ export function useOriginal(item: ContentItem, enabled: boolean) {
     gcTime: 60_000,
     retry: false,
   });
-  const [url, setUrl] = useState<string | null>(null);
-  useEffect(() => {
-    if (!query.data) return setUrl(null);
-    const address = URL.createObjectURL(query.data);
-    setUrl(address);
-    return () => URL.revokeObjectURL(address);
-  }, [query.data]);
-  return { ...query, url };
+  return { ...query, url: useObjectUrl(query.data) };
 }

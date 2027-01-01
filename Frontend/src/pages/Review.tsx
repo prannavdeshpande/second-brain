@@ -13,7 +13,7 @@ import { cn } from "@/lib/utils";
 
 const Section: React.FC<{ title: string; count?: number; hint: string; children: React.ReactNode }> = ({ title, count, hint, children }) => (
   <section className="surface-card min-w-0 p-5">
-    <h2 className="text-xl font-bold">{title}{count ? ` (${count})` : ""}</h2>
+    <h2 className="text-xl font-semibold">{title}{count ? ` (${count})` : ""}</h2>
     <p className="mb-3 text-sm text-muted-foreground">{hint}</p>
     {children}
   </section>
@@ -56,7 +56,7 @@ const Review: React.FC = () => {
   return (
     <div className="mx-auto max-w-6xl space-y-6">
       <header className="space-y-2">
-        <h1 className="text-3xl font-bold">Weekly review</h1>
+        <h1 className="text-3xl font-semibold">Weekly review</h1>
         <p className="max-w-prose text-muted-foreground">Ten minutes a week keeps your second brain useful. Work through these from top to bottom.</p>
       </header>
       <div className="grid items-start gap-5 lg:grid-cols-2">
@@ -93,7 +93,7 @@ const Review: React.FC = () => {
                 return (
                   <li key={project._id} className="flex items-start justify-between gap-3 py-2">
                     <div className="min-w-0">
-                      <Link to={`/library?folder=${project._id}`} className="font-bold hover:text-primary">{project.name}</Link>
+                      <Link to={`/library?folder=${project._id}`} className="font-semibold hover:text-primary">{project.name}</Link>
                       <p className="break-words text-sm text-muted-foreground">{project.goal || "No goal yet"}</p>
                       {due && <p className={cn("text-sm", due.late ? "text-destructive" : "text-muted-foreground")}>{due.text}</p>}
                     </div>
@@ -116,7 +116,7 @@ const Review: React.FC = () => {
         <div className="space-y-5">
           {resurface && (
             <Section title="Remember this?" hint="You haven't opened it for a while.">
-              <Link to={`/library/${resurface._id}`} className="font-bold hover:text-primary">{resurface.title}</Link>
+              <Link to={`/library/${resurface._id}`} className="font-semibold hover:text-primary">{resurface.title}</Link>
               {resurface.description && <p className="line-clamp-3 text-sm text-muted-foreground">{resurface.description}</p>}
             </Section>
           )}
@@ -128,7 +128,7 @@ const Review: React.FC = () => {
                 {topics.data.map(({ topic, reason, question }) => (
                   <li key={topic} className="flex items-start justify-between gap-2 py-2">
                     <div className="min-w-0">
-                      <Link to={`/ask?q=${encodeURIComponent(question)}`} className="break-words font-bold hover:text-primary">{question}</Link>
+                      <Link to={`/ask?q=${encodeURIComponent(question)}`} className="break-words font-semibold hover:text-primary">{question}</Link>
                       <p className="text-sm text-muted-foreground">{reason}</p>
                     </div>
                     <Button size="icon" variant="ghost" aria-label={`Hide ${topic}`} onClick={() => void dismiss(topic)}><X className="h-4 w-4" /></Button>

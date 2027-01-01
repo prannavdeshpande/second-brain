@@ -33,17 +33,17 @@ const BrainMap = () => {
   const linked = node ? nodes.filter((n) => edges.some((e) => (e.source === node.id && e.target === n.id) || (e.target === node.id && e.source === n.id))) : [];
   const pick = (id: string | null) => setTrail((t) => (id === null ? [] : t[t.length - 1] === id ? t : [...t, id]));
   const tone = (n: GNode) => (n.group < 0 ? undefined : TONES[resolvedTheme === "dark" ? "dark" : "light"][n.group % 6]);
-  const icon = "flex h-11 w-11 items-center justify-center rounded border border-border bg-card text-foreground hover:bg-surface-high";
+  const icon = "flex h-11 w-11 items-center justify-center rounded border border-border bg-card text-foreground hover:bg-hover";
   return (
     <div className="-mx-4 -my-6 flex flex-col sm:mx-0 sm:my-0" style={{ height: "calc(100dvh - 57px)", minHeight: 440 }}>
       <div className="flex items-center gap-2 px-4 py-3 sm:px-0">
-        <h1 className="mr-auto text-2xl font-bold">Your brain</h1>
+        <h1 className="mr-auto text-2xl font-semibold">Your brain</h1>
         <div className="flex rounded border border-border bg-card p-0.5" role="group" aria-label="View">{[["3D", false], ["Flat", true]].map(([l, v]) => <button key={String(l)} aria-pressed={flat === v} onClick={() => { setFlat(v as boolean); setList(false); setTrail([]); }} className={`h-10 rounded-sm px-3 text-sm font-medium ${flat === v ? "bg-foreground text-background" : ""}`}>{l}</button>)}</div>
         <button className={icon} aria-pressed={list} aria-label={list ? "Show map" : "Show list"} onClick={() => setList(!list)}>{list ? <Network className="h-5 w-5" /> : <List className="h-5 w-5" />}</button>
       </div>
       <div className="flex gap-2 px-4 pb-3 sm:px-0">
         <label className="flex h-11 flex-1 items-center gap-2 rounded border border-border bg-card px-3"><Search className="h-4 w-4 text-muted-foreground" /><input id="map-find" aria-label="Find a note" placeholder="Find a note" value={find} onChange={(e) => { setTrail([]); setFind(e.target.value); }} className="w-full bg-transparent text-base outline-none" /></label>
-        <button aria-pressed={tags} onClick={() => setTags(!tags)} className={`h-11 rounded border px-4 text-sm font-medium ${tags ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card"}`}>Tags</button>
+        <button aria-pressed={tags} onClick={() => setTags(!tags)} className={`h-11 rounded border px-4 text-sm font-medium ${tags ? "border-button bg-button text-button-foreground" : "border-border bg-card"}`}>Tags</button>
       </div>
       <div className="relative min-h-0 flex-1 overflow-hidden">
         {q.isLoading ? <p className="p-8 text-center text-muted-foreground">Drawing your map…</p> : q.isError ? <div className="p-8 text-center"><p className="mb-3">Your notes couldn't be loaded.</p><Button onClick={() => q.refetch()}>Try again</Button></div>
@@ -54,8 +54,8 @@ const BrainMap = () => {
           {solid && <p className="pointer-events-none absolute inset-x-0 bottom-3 text-center text-sm text-muted-foreground">Drag to turn. Tap a light to open it.</p>}
           {matches && !matches.size && <p className="absolute inset-x-0 top-6 text-center text-sm">Nothing matches “{find}”.</p>}
           {!node && !solid && <div className="absolute bottom-4 right-4 flex gap-2"><button className={icon} aria-label="Zoom out" onClick={() => api.current?.zoom(0.75)}><Minus className="h-5 w-5" /></button><button className={icon} aria-label="Zoom in" onClick={() => api.current?.zoom(1.35)}><Plus className="h-5 w-5" /></button><button className={icon} aria-label="Show everything" onClick={() => api.current?.fit()}><Maximize2 className="h-5 w-5" /></button></div>}
-          {node && <section aria-label={node.label} className="absolute inset-x-3 bottom-3 rounded-lg border border-border bg-card p-4 shadow-large sm:left-auto sm:w-96">
-            <div className="flex items-start gap-3"><button className={icon + " shrink-0"} aria-label="Back" onClick={() => setTrail(trail.slice(0, -1))}><ArrowLeft className="h-5 w-5" /></button><div className="min-w-0 flex-1"><h2 className="text-lg font-bold leading-tight">{node.label}</h2><p className="mt-1 line-clamp-2 text-sm text-muted-foreground">{item?.description || `${linked.length} connected ${linked.length === 1 ? "item" : "items"}`}</p></div></div>
+          {node && <section aria-label={node.label} className="absolute inset-x-3 bottom-3 rounded-lg border border-border bg-card p-4 sm:left-auto sm:w-96">
+            <div className="flex items-start gap-3"><button className={icon + " shrink-0"} aria-label="Back" onClick={() => setTrail(trail.slice(0, -1))}><ArrowLeft className="h-5 w-5" /></button><div className="min-w-0 flex-1"><h2 className="text-lg font-semibold leading-tight">{node.label}</h2><p className="mt-1 line-clamp-2 text-sm text-muted-foreground">{item?.description || `${linked.length} connected ${linked.length === 1 ? "item" : "items"}`}</p></div></div>
             <div className="mt-3 flex gap-2 overflow-x-auto">{linked.map((n) => <button key={n.id} onClick={() => pick(n.id)} className="h-9 max-w-[220px] shrink-0 truncate rounded border border-border px-3 text-sm" style={{ color: tone(n) }}>{n.label}</button>)}</div>
             <div className="mt-3 flex gap-2">{item ? <><Button className="h-11 flex-1" onClick={() => go(`/library/${item._id}`)}>Open note</Button><Button variant="outline" className="h-11 flex-1" onClick={() => go(`/ask?about=${item._id}`)}>Ask about it</Button></> : <Button className="h-11 flex-1" onClick={() => go(node.kind === "folder" ? `/library?folder=${node.id.slice(1)}` : `/library?tag=${encodeURIComponent(node.label.slice(1))}`)}>Open in library</Button>}</div>
           </section>}

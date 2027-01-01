@@ -33,6 +33,8 @@ const ml = {
     ml.query = async () => [200, { answer: 'none', sources: [] }];
     ml.preview = async () => [200, { type: 'url', title: 'T', description: '', image: '' }];
     ml.health = async () => [200, { status: 'healthy', answers_configured: true }];
+    ml.stage = async () => [200, { stage: null }];
+    ml.cover = async () => [404, {}];
     ml.summary = async () => [200, { summary: null }];
     ml.text = async () => [200, { text: 'extracted text' }];
     ml.file = async () => [200, 'original bytes'];
@@ -51,7 +53,7 @@ const mlServer = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://ml');
   const last = url.pathname.split('/').at(-1);
   const kind = req.method === 'DELETE' ? 'purge'
-    : ['ingest', 'health', 'query', 'preview', 'summary', 'text'].includes(last) ? last : 'file';
+    : ['ingest', 'health', 'query', 'preview', 'summary', 'text', 'stage', 'cover'].includes(last) ? last : 'file';
   const body = Buffer.concat(chunks).toString('latin1');
   const call = { kind, body, url, key: req.headers['x-api-key'], aborted: false };
   call.generation = Number(url.searchParams.get('generation') || /name="generation"\r\n\r\n(\d+)/.exec(body)?.[1]);

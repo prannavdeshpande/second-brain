@@ -20,7 +20,7 @@ export const Logo: React.FC<LogoProps> = ({
     <div className={cn("inline-flex items-center gap-2 select-none", className)}>
       <span
         className={cn(
-          "flex shrink-0 items-center justify-center rounded bg-primary-container text-primary-on-container",
+          "flex shrink-0 items-center justify-center rounded bg-button text-button-foreground",
           compact ? "h-8 w-8" : "h-8 w-8",
         )}
       >
@@ -37,7 +37,7 @@ export const Logo: React.FC<LogoProps> = ({
         </svg>
       </span>
       {showWordmark && (
-        <span className="font-headline text-[18px] font-semibold leading-6 tracking-[-0.15px] text-foreground whitespace-nowrap">
+        <span className="font-headline text-lg font-semibold leading-6 text-foreground whitespace-nowrap">
           Second Brain
         </span>
       )}

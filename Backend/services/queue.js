@@ -71,7 +71,11 @@ function heartbeat(job, attempt, controller) {
       if (!matchedCount) return controller.abort('lost');
       leaseUntil = next;
       const { _id, status, generation } = attempt;
-      if (!await Content.exists({ _id, status, generation })) controller.abort('changed');
+      const content = await Content.findOne({ _id, status, generation }, 'stage').lean();
+      if (!content) return controller.abort('changed');
+      if (status !== 'processing') return;
+      const { stage } = await ml.stage(attempt).catch(() => ({})); // only to show, so it may fail
+      if (stage && stage !== content.stage) await Content.updateOne({ _id, status, generation }, { stage }, { timestamps: false });
     } catch (error) {
       if (Date.now() > leaseUntil) controller.abort('lost');
     } finally {
@@ -113,15 +117,16 @@ async function ingest(job, content) {
       $set: {
         status: 'ready', contentType: result.type, isPartial: Boolean(result.partial),
         ...(result.image && { image: result.image }),
+        ...(result.excerpt && { excerpt: result.excerpt }),
         ...(result.summary && { aiSummary: result.summary }),
         ...(result.s3_path && { s3Path: result.s3_path }),
       },
-      $unset: { stagedFile: 1, error: 1 },
+      $unset: { stagedFile: 1, error: 1, stage: 1 },
     });
     if (modifiedCount) await uploads.remove(attempt.stagedFile);
   }, async (error) => {
     const final = error.permanent || job.attempts >= config.maxAttempts;
-    await Content.updateOne(current(attempt), { status: final ? 'failed' : 'queued', error: error.message });
+    await Content.updateOne(current(attempt), { status: final ? 'failed' : 'queued', error: error.message, $unset: { stage: 1 } });
     return final;
   });
 }

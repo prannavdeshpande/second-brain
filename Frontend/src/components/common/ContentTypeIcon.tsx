@@ -27,17 +27,17 @@ export const ContentTypeIcon: React.FC<ContentTypeIconProps> = ({
   className,
 }) => {
   const ext = (fileType || "").toLowerCase();
-  const base = cn("w-4 h-4 shrink-0", className);
+  const base = cn("h-4 w-4 shrink-0 text-muted-foreground", className);
 
-  if (contentType === "youtube") return <Youtube className={cn(base, "text-rose-400")} />;
-  if (contentType === "twitter") return <MessageSquare className={cn(base, "text-sky-400")} />;
-  if (contentType === "instagram") return <Instagram className={cn(base, "text-pink-400")} />;
-  if (ext === "pdf") return <FileText className={cn(base, "text-red-400")} />;
-  if (ext === "md") return <FileType className={cn(base, "text-tertiary")} />;
-  if (DOCUMENT_EXTS.has(ext)) return <FileText className={cn(base, "text-primary")} />;
-  if (isImageExtension(ext)) return <ImageIcon className={cn(base, "text-emerald-400")} />;
-  if (isAudioExtension(ext)) return <Headphones className={cn(base, "text-amber-400")} />;
-  if (VIDEO_EXTS.has(ext)) return <Film className={cn(base, "text-fuchsia-400")} />;
-  if (contentType === "url") return <Globe className={cn(base, "text-cyan-400")} />;
-  return <Link2 className={cn(base, "text-muted-foreground")} />;
+  if (contentType === "youtube") return <Youtube className={base} />;
+  if (contentType === "twitter") return <MessageSquare className={base} />;
+  if (contentType === "instagram") return <Instagram className={base} />;
+  if (ext === "pdf") return <FileText className={base} />;
+  if (ext === "md") return <FileType className={base} />;
+  if (DOCUMENT_EXTS.has(ext)) return <FileText className={base} />;
+  if (isImageExtension(ext)) return <ImageIcon className={base} />;
+  if (isAudioExtension(ext)) return <Headphones className={base} />;
+  if (VIDEO_EXTS.has(ext)) return <Film className={base} />;
+  if (contentType === "url") return <Globe className={base} />;
+  return <Link2 className={base} />;
 };

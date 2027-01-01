@@ -3,234 +3,99 @@
 @tailwind utilities;
 
 /*
- * Second Brain design tokens: plain charcoal (dark), cool paper (light), one coral accent.
- * Type: Familjen Grotesk for headings, Atkinson Hyperlegible for everything else.
+ * Neutral surfaces and one accent. Pages, thumbnails and highlights bring the colour.
+ * The accent marks what deserves attention: a source, the current page, something overdue, the focus.
+ * It never fills a button; buttons use `button`.
+ * Every text colour has at least 4.5:1 on every surface, and `input` borders 3:1.
  */
-
 @layer base {
   :root {
-    --background: 90 9% 95.7%;
-    --foreground: 180 5% 7.5%;
-
-    --surface: 90 9% 95.7%;
-    --surface-lowest: 100 7% 91.6%;
-    --surface-low: 0 0% 100.0%;
-    --surface-container: 100 9% 93.1%;
-    --surface-high: 105 7% 89.4%;
-    --surface-highest: 108 6% 84.5%;
-
-    --card: 0 0% 100.0%;
-    --card-foreground: 180 5% 7.5%;
-
-    --popover: 0 0% 100.0%;
-    --popover-foreground: 180 5% 7.5%;
-
-    --primary: 14 88% 36.1%;
-    --primary-foreground: 0 0% 100.0%;
-    --primary-container: 14 88% 36.1%;
-    --on-primary-container: 0 0% 100.0%;
-
-    --secondary: 105 7% 89.4%;
-    --secondary-foreground: 180 5% 7.5%;
-    --secondary-accent: 183 84% 23.9%;
-
-    --tertiary: 39 100% 27.1%;
-    --tertiary-foreground: 0 0% 100%;
-
-    --muted: 100 9% 93.1%;
-    --muted-foreground: 163 4% 30.8%;
-
-    --accent: 105 7% 89.4%;
-    --accent-foreground: 180 5% 7.5%;
-
-    --destructive: 1 81% 41%;            /* #BB1713 light-error */
-    --destructive-foreground: 0 0% 100%;
-
-    --success: 158 64% 39%;              /* accessible emerald on light */
-    --success-foreground: 0 0% 100%;
-
-    --warning: 38 92% 45%;
-    --warning-foreground: 26 91% 14%;
-
-    --border: 108 5% 82.2%;
-    --border-strong: 146 3% 49.6%;
-    --input: 108 5% 82.2%;
-    --ring: 14 88% 36.1%;
-
-    --highlight: 44 90% 78%;
-    --highlight-foreground: 180 5% 7.5%;
-
-    --radius: 0.375rem;
-
-    --gradient-primary: #AD310B;
-    --gradient-hero: #F4F5F3;
-    --gradient-card: #FFFFFF;
-    --gradient-mesh: none;
-
-    --glass-background: #F4F5F3f2;
-    --glass-border: #D0D4CF;
-
-    --shadow-soft: 0 1px 2px hsla(210, 14%, 11%, 0.05);
-    --shadow-medium: 0 4px 14px -4px hsla(210, 14%, 11%, 0.09);
-    --shadow-large: 0 16px 36px -12px hsla(210, 14%, 11%, 0.14);
-    --shadow-glow: none;
-
-    --sidebar-background: 100 7% 91.6%;
-    --sidebar-foreground: 180 5% 7.5%;
-    --sidebar-primary: 14 88% 36.1%;
-    --sidebar-primary-foreground: 0 0% 100.0%;
-    --sidebar-accent: 105 7% 89.4%;
-    --sidebar-accent-foreground: 180 5% 7.5%;
-    --sidebar-border: 108 5% 82.2%;
-    --sidebar-ring: 14 88% 36.1%;
+    --background: 90.0 11.1% 96.5%; /* #F6F7F5 */
+    --foreground: 180.0 4.3% 9.0%; /* #161818 */
+    --card: 0.0 0.0% 100.0%; /* #FFFFFF */
+    --card-foreground: 180.0 4.3% 9.0%; /* #161818 */
+    --popover: 0.0 0.0% 100.0%; /* #FFFFFF */
+    --popover-foreground: 180.0 4.3% 9.0%; /* #161818 */
+    --hover: 100.0 8.1% 92.7%; /* #ECEEEB */
+    --muted: 100.0 8.1% 92.7%; /* #ECEEEB */
+    --muted-foreground: 150.0 3.9% 30.2%; /* #4A504D */
+    --subtle-foreground: 140.0 2.9% 40.4%; /* #646A66 */
+    --border: 96.0 7.9% 87.6%; /* #DFE2DD */
+    --border-strong: 137.1 2.9% 52.7%; /* #838A85 */
+    --input: 137.1 2.9% 52.7%; /* #838A85 */
+    --button: 180.0 4.3% 9.0%; /* #161818 */
+    --button-foreground: 90.0 11.1% 96.5%; /* #F6F7F5 */
+    --primary: 17.5 88.3% 40.4%; /* #C2410C */
+    --primary-subtle: 20.0 100.0% 95.9%; /* #FFF1EA */
+    --ring: 17.5 88.3% 40.4%; /* #C2410C */
+    --highlight: 46.0 89.9% 76.7%; /* #F9E08E */
+    --highlight-foreground: 180.0 4.3% 9.0%; /* #161818 */
+    --success: 142.0 39.0% 30.2%; /* #2F6B45 */
+    --warning: 40.3 100.0% 23.9%; /* #7A5200 */
+    --destructive: 3.2 71.3% 41.0%; /* #B3261E */
+    --shadow-overlay: 0 12px 32px -8px rgb(0 0 0 / 0.18);
   }
 
   .dark {
-    --background: 180 4% 4.5%;
-    --foreground: 90 8% 94.9%;
-
-    --surface: 180 4% 4.5%;
-    --surface-lowest: 180 7% 2.9%;
-    --surface-low: 180 5% 8.2%;
-    --surface-container: 180 4% 11.0%;
-    --surface-high: 180 4% 14.7%;
-    --surface-highest: 180 4% 19.6%;
-
-    --card: 180 5% 8.2%;
-    --card-foreground: 90 8% 94.9%;
-
-    --popover: 180 5% 8.2%;
-    --popover-foreground: 90 8% 94.9%;
-
-    --primary: 14 100% 70.0%;
-    --primary-foreground: 0 0% 6.7%;
-    --primary-container: 14 100% 70.0%;
-    --on-primary-container: 0 0% 6.7%;
-
-    --secondary: 180 4% 14.7%;
-    --secondary-foreground: 90 8% 94.9%;
-    --secondary-accent: 182 61% 68.4%;
-
-    --tertiary: 44 83% 71.6%;
-    --tertiary-foreground: 350 100% 20%; /* #680011 */
-
-    --muted: 180 4% 11.0%;
-    --muted-foreground: 144 3% 71.2%;
-
-    --accent: 180 4% 14.7%;
-    --accent-foreground: 90 8% 94.9%;
-
-    --destructive: 7 100% 83%;           /* #FFB4A9 dark-error */
-    --destructive-foreground: 2 100% 21%;/* #690002 */
-
-    --success: 158 64% 52%;              /* #34D399 */
-    --success-foreground: 145 80% 10%;   /* #052E16 */
-
-    --warning: 43 96% 56%;               /* #FBBF24 */
-    --warning-foreground: 26 92% 14%;    /* #451A03 */
-
-    --border: 180 4% 17.6%;
-    --border-strong: 154 3% 46.5%;
-    --input: 180 4% 17.6%;
-    --ring: 14 100% 70.0%;
-
-    --gradient-primary: #FF8A66;
-    --gradient-hero: #0B0C0C;
-    --gradient-card: #141616;
-    --gradient-mesh: none;
-
-    --glass-background: #0B0C0Cf2;
-    --glass-border: #2B2F2F;
-
-    --shadow-soft: 0 1px 2px hsla(0, 0%, 0%, 0.28);
-    --shadow-medium: 0 8px 24px -8px hsla(0, 0%, 0%, 0.45);
-    --shadow-large: 0 20px 48px -16px hsla(0, 0%, 0%, 0.65);
-    --shadow-glow: none;
-
-    --sidebar-background: 180 7% 2.9%;
-    --sidebar-foreground: 90 8% 94.9%;
-    --sidebar-primary: 14 100% 70.0%;
-    --sidebar-primary-foreground: 0 0% 6.7%;
-    --sidebar-accent: 180 4% 14.7%;
-    --sidebar-accent-foreground: 90 8% 94.9%;
-    --sidebar-border: 180 4% 17.6%;
-    --sidebar-ring: 14 100% 70.0%;
-    --highlight: 44 70% 62%;
+    --background: 180.0 3.4% 5.7%; /* #0E0F0F */
+    --foreground: 120.0 5.6% 92.9%; /* #ECEEEC */
+    --card: 180.0 4.3% 9.0%; /* #161818 */
+    --card-foreground: 120.0 5.6% 92.9%; /* #ECEEEC */
+    --popover: 180.0 4.9% 12.0%; /* #1D2020 */
+    --popover-foreground: 120.0 5.6% 92.9%; /* #ECEEEC */
+    --hover: 180.0 4.0% 14.7%; /* #242727 */
+    --muted: 180.0 4.0% 14.7%; /* #242727 */
+    --muted-foreground: 150.0 4.3% 72.5%; /* #B6BCB9 */
+    --subtle-foreground: 154.3 3.2% 57.5%; /* #8F9693 */
+    --border: 180.0 4.5% 17.3%; /* #2A2E2E */
+    --border-strong: 162.9 3.1% 44.9%; /* #6F7674 */
+    --input: 162.9 3.1% 44.9%; /* #6F7674 */
+    --button: 120.0 5.6% 92.9%; /* #ECEEEC */
+    --button-foreground: 180.0 3.4% 5.7%; /* #0E0F0F */
+    --primary: 14.1 100.0% 70.0%; /* #FF8A66 */
+    --primary-subtle: 14.3 31.3% 13.1%; /* #2C1C17 */
+    --ring: 14.1 100.0% 70.0%; /* #FF8A66 */
+    --highlight: 45.4 74.2% 69.6%; /* #EBCF78 */
+    --highlight-foreground: 180.0 4.3% 9.0%; /* #161818 */
+    --success: 137.1 30.1% 63.5%; /* #86BE96 */
+    --warning: 41.0 63.8% 63.1%; /* #DDB765 */
+    --destructive: 5.2 80.0% 74.5%; /* #F2938A */
+    --shadow-overlay: 0 12px 32px -8px rgb(0 0 0 / 0.6);
   }
-}
 
-@layer base {
   * {
     @apply border-border;
   }
 
   html {
-    color-scheme: dark light;
-    scroll-behavior: smooth;
-    scrollbar-gutter: stable;
+    color-scheme: light;
     scrollbar-width: thin;
-    scrollbar-color: rgba(134, 144, 179, 0.35) transparent;
+    scrollbar-color: hsl(var(--border-strong) / 0.5) transparent;
+  }
+
+  html.dark {
+    color-scheme: dark;
   }
 
   body {
-    @apply bg-background text-foreground font-body;
+    @apply bg-background font-sans text-base text-foreground antialiased;
   }
 
   h1, h2 {
-    @apply font-headline;
-  }
-
-  ::-webkit-scrollbar {
-    width: 8px;
-    height: 8px;
-  }
-
-  ::-webkit-scrollbar-track {
-    background: transparent;
-  }
-
-  ::-webkit-scrollbar-thumb {
-    background: rgba(134, 144, 179, 0.35);
-    border-radius: 9999px;
-  }
-
-  ::-webkit-scrollbar-thumb:hover {
-    background: rgba(134, 144, 179, 0.55);
+    @apply font-headline font-semibold;
   }
 }
 
 @layer components {
-  .glass-panel {
-    background: var(--glass-background);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
-    border: 1px solid var(--glass-border);
-  }
-
   .surface-card {
-    @apply rounded-lg border border-border bg-card transition-colors duration-150;
+    @apply rounded-lg border border-border bg-card;
   }
 
   .surface-card-hover {
-    @apply hover:bg-surface-container hover:border-border-strong;
-  }
-
-  .text-gradient {
-    @apply text-primary;
+    @apply transition-colors duration-150 hover:border-border-strong;
   }
 }
 
-/* Fixed Tailwind hues in older components were chosen for a dark page only. */
-@layer utilities {
-  :root:not(.dark) [class*="text-amber-"] { color: #7a4b00; }
-  :root:not(.dark) :is([class*="text-emerald-"], [class*="text-green-"]), :root:not(.dark) .text-success { color: #3f5c0c; }
-  :root:not(.dark) :is([class*="text-rose-"], [class*="text-red-"]) { color: #be241b; }
-  :root:not(.dark) :is([class*="text-sky-"], [class*="text-cyan-"], [class*="text-teal-"], [class*="text-blue-"], [class*="text-violet-"], [class*="text-indigo-"]) { color: #1b5a78; }
+button:disabled {
+  @apply cursor-not-allowed bg-hover text-subtle-foreground opacity-100;
 }
-
-/* The current page and disabled buttons must be clear at a glance. */
-aside [aria-current="page"], aside [aria-current="page"] :is(svg, span) {
-  background: hsl(var(--primary));
-  color: hsl(var(--primary-foreground));
-}
-button:disabled { background: hsl(var(--surface-high)); color: hsl(var(--muted-foreground)); opacity: 1; }

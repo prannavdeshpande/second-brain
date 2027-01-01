@@ -28,7 +28,7 @@ const PLANS: PlanDef[] = [
     price: { monthly: 0, yearly: 0 },
     description: "Explore Second Brain and organize your first knowledge base.",
     features: [
-      "Up to 50 indexed items",
+      "Up to 50 items",
       "File & URL ingestion (up to 50 MB)",
       "Folders, tags & favorites",
       "AI semantic search with citations",
@@ -40,7 +40,7 @@ const PLANS: PlanDef[] = [
     price: { monthly: 29, yearly: 290 },
     description: "For researchers, builders, and daily knowledge workers.",
     features: [
-      "Unlimited indexed items",
+      "Unlimited items",
       "Multi-format extraction (PDF, audio, video)",
       "Full sharing & public collections",
       "Interactive knowledge graph",
@@ -55,7 +55,7 @@ const PLANS: PlanDef[] = [
     description: "For power users demanding maximum scale and priority.",
     features: [
       "Everything in Premium",
-      "Unlimited indexed items",
+      "Unlimited items",
       "Stripe customer portal & invoices",
       "Session & security controls",
       "Priority support",
@@ -117,8 +117,8 @@ const Pricing: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-background bg-gradient-mesh text-foreground">
-      <header className="sticky top-0 z-30 border-b border-border/60 bg-background/65 backdrop-blur-xl">
+    <div className="min-h-screen bg-background text-foreground">
+      <header className="sticky top-0 z-30 border-b border-border bg-background/65 backdrop-blur-xl">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6">
           <Link to="/" className="shrink-0">
             <Logo />
@@ -134,25 +134,25 @@ const Pricing: React.FC = () => {
 
       <main className="mx-auto max-w-6xl px-4 py-14 sm:px-6 sm:py-20">
         <div className="mb-12 text-center">
-          <p className="mb-3 inline-flex rounded-full border border-primary/30 bg-primary/10 px-3 py-1 text-xs font-medium text-primary">
+          <p className="mb-3 inline-flex rounded-full border border-border-strong bg-primary-subtle px-3 py-1 text-xs font-medium text-primary">
             Simple, transparent pricing
           </p>
-          <h1 className="text-3xl font-extrabold tracking-tight sm:text-5xl">
+          <h1 className="text-3xl font-semibold sm:text-5xl">
             Scale your <span className="text-gradient">Second Brain</span>
           </h1>
           <p className="mx-auto mt-3 max-w-xl text-sm text-muted-foreground sm:text-base">
-            Start free with up to 50 indexed items. Upgrade or manage your subscription anytime via Stripe.
+            Start free with up to 50 items. Upgrade or manage your subscription anytime via Stripe.
           </p>
 
           {/* Billing Period Toggle */}
-          <div className="mt-8 inline-flex items-center gap-1 rounded-full border border-border bg-secondary/60 p-1">
+          <div className="mt-8 inline-flex items-center gap-1 rounded-full border border-border bg-hover p-1">
             <button
               type="button"
               onClick={() => setPeriod("monthly")}
               className={cn(
                 "rounded-full px-5 py-2 text-xs font-medium transition-all sm:text-sm",
                 period === "monthly"
-                  ? "bg-primary-container text-primary-on-container"
+                  ? "bg-button text-button-foreground"
                   : "text-muted-foreground hover:text-foreground",
               )}
             >
@@ -164,12 +164,12 @@ const Pricing: React.FC = () => {
               className={cn(
                 "flex items-center gap-2 rounded-full px-5 py-2 text-xs font-medium transition-all sm:text-sm",
                 period === "yearly"
-                  ? "bg-primary-container text-primary-on-container"
+                  ? "bg-button text-button-foreground"
                   : "text-muted-foreground hover:text-foreground",
               )}
             >
               Yearly
-              <Badge variant="secondary" className="bg-emerald-500/15 text-[10px] text-emerald-300 border-emerald-500/30">
+              <Badge variant="secondary" className="bg-hover text-xs text-success border-border">
                 Save 17%
               </Badge>
             </button>
@@ -188,13 +188,13 @@ const Pricing: React.FC = () => {
               >
                 <Card
                   className={cn(
-                    "relative flex h-full flex-col border-border bg-surface-low transition-colors hover:border-border-strong",
+                    "relative flex h-full flex-col border-border bg-card transition-colors hover:border-border-strong",
                     plan.popular && "border-primary",
                   )}
                 >
                   {plan.popular && (
                     <div className="absolute -top-3 left-1/2 -translate-x-1/2">
-                      <Badge className="bg-primary-container px-3 py-0.5 text-primary-on-container">
+                      <Badge className="bg-button px-3 py-0.5 text-button-foreground">
                         Most Popular
                       </Badge>
                     </div>
@@ -206,7 +206,7 @@ const Pricing: React.FC = () => {
                       {plan.description}
                     </CardDescription>
                     <div className="pt-4">
-                      <span className="text-4xl font-extrabold tracking-tight sm:text-5xl">
+                      <span className="text-4xl font-semibold sm:text-5xl">
                         ${plan.price[period]}
                       </span>
                       <span className="ml-1 text-sm text-muted-foreground">
@@ -214,7 +214,7 @@ const Pricing: React.FC = () => {
                       </span>
                     </div>
                     {period === "yearly" && plan.price.yearly > 0 && (
-                      <p className="mt-1 text-[11px] text-emerald-400">
+                      <p className="mt-1 text-xs text-success">
                         2 months free compared to monthly billing
                       </p>
                     )}
@@ -223,7 +223,7 @@ const Pricing: React.FC = () => {
                   <CardContent className="flex flex-1 flex-col justify-between gap-6">
                     <ul className="space-y-3">
                       {plan.features.map((feat) => (
-                        <li key={feat} className="flex items-start gap-2.5 text-sm text-foreground/90">
+                        <li key={feat} className="flex items-start gap-2.5 text-sm text-foreground">
                           <Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
                           <span>{feat}</span>
                         </li>
@@ -231,7 +231,7 @@ const Pricing: React.FC = () => {
                     </ul>
 
                     <Button
-                      variant={plan.popular && !isCurrent ? "hero" : "outline"}
+                      variant={plan.popular && !isCurrent ? "default" : "outline"}
                       className="w-full"
                       disabled={busyPlan === plan.id || (isCurrent && !isPaid)}
                       onClick={() => handleSelectPlan(plan)}

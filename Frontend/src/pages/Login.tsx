@@ -59,7 +59,7 @@ const Login: React.FC = () => {
   };
 
   return (
-    <div className="flex min-h-screen flex-col bg-background bg-gradient-mesh">
+    <div className="flex min-h-screen flex-col bg-background">
       <header className="p-5 sm:p-6">
         <Link to="/" className="inline-flex w-fit">
           <Logo />
@@ -73,14 +73,14 @@ const Login: React.FC = () => {
           transition={{ duration: 0.3 }}
           className="w-full max-w-md"
         >
-          <Card className="border-border/80 bg-card/90 shadow-large backdrop-blur-xl">
+          <Card className="border-border bg-card backdrop-blur-xl">
             <CardHeader className="space-y-1.5 text-center">
-              <CardTitle className="text-2xl font-bold tracking-tight">Welcome back</CardTitle>
+              <CardTitle className="text-2xl font-semibold">Welcome back</CardTitle>
               <CardDescription>Sign in to access your Second Brain</CardDescription>
             </CardHeader>
             <CardContent className="space-y-5">
               {error && (
-                <div className="flex items-start gap-2.5 rounded-xl border border-destructive/35 bg-destructive/10 px-3.5 py-2.5 text-xs text-destructive">
+                <div className="flex items-start gap-2.5 rounded-xl border border-destructive bg-hover px-3.5 py-2.5 text-xs text-destructive">
                   <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
                   <span>{error}</span>
                 </div>
@@ -111,7 +111,7 @@ const Login: React.FC = () => {
                     required
                   />
                 </div>
-                <Button type="submit" variant="hero" className="w-full" disabled={submitting}>
+                <Button type="submit" className="w-full" disabled={submitting}>
                   {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
                   Sign In
                 </Button>
