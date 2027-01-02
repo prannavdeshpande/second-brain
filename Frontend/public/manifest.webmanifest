@@ -1,6 +1,6 @@
 {
-  "name": "Second Brain",
-  "short_name": "Second Brain",
+  "name": "Synapary",
+  "short_name": "Synapary",
   "description": "Save what matters, and find it again.",
   "id": "/dashboard",
   "start_url": "/dashboard",

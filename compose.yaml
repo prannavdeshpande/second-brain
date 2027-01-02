@@ -1,5 +1,6 @@
 # The whole app: docker compose up -d --build
 # Settings come from Backend/.env. Only the addresses between the parts are set here.
+# The app is called Synapary now. This name and the database names stay as they were: your data is stored under them.
 name: second-brain
 
 services:

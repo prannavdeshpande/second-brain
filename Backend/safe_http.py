@@ -12,7 +12,7 @@ from urllib3.connectionpool import HTTPConnectionPool, HTTPSConnectionPool
 
 from errors import ExtractionError, TemporaryError
 
-HEADERS = {"User-Agent": "Mozilla/5.0 (compatible; SecondBrainBot/2.0)"}
+HEADERS = {"User-Agent": "Mozilla/5.0 (compatible; SynaparyBot/2.0)"}
 NAT64 = ipaddress.ip_network("64:ff9b::/96")
 
 

@@ -23,7 +23,7 @@ for (const path of ['/api/content/:id/note', '/api/content/:id/text', '/api/note
 app.use(express.json());
 app.use(express.urlencoded({ extended: false }));
 
-app.get('/', (req, res) => res.json({ message: 'Welcome to Second Brain API v2' }));
+app.get('/', (req, res) => res.json({ message: 'Welcome to Synapary API v2' }));
 app.get('/health', (req, res) => {
   const connected = mongoose.connection.readyState === 1;
   res.status(connected ? 200 : 503).json({ status: connected ? 'healthy' : 'unhealthy' });

@@ -85,7 +85,7 @@ exports.exportData = async (req, res) => {
     Notebook.find(owned, 'title intro draft items createdAt updatedAt').lean(),
     Chat.find(owned, 'title about messages createdAt updatedAt').lean(),
   ]);
-  res.attachment('second-brain-export.json');
+  res.attachment('synapary-export.json');
   res.json({ exportedAt: new Date(), user: req.user, folders, contents, activity, notes, notebooks, chats });
 };
 

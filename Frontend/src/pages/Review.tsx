@@ -57,7 +57,7 @@ const Review: React.FC = () => {
     <div className="mx-auto max-w-6xl space-y-6">
       <header className="space-y-2">
         <h1 className="text-3xl font-semibold">Weekly review</h1>
-        <p className="max-w-prose text-muted-foreground">Ten minutes a week keeps your second brain useful. Work through these from top to bottom.</p>
+        <p className="max-w-prose text-muted-foreground">Ten minutes a week keeps your library useful. Work through these from top to bottom.</p>
       </header>
       <div className="grid items-start gap-5 lg:grid-cols-2">
         <Section title="Sort your inbox" count={inbox.count} hint="Items that aren't in a folder yet. Ask where each will be useful next.">
