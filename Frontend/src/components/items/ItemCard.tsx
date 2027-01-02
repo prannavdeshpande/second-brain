@@ -32,7 +32,7 @@ const OpenButton: React.FC<Pick<ItemViewProps, "item" | "onOpen">> = ({ item, on
     type="button"
     dir="auto"
     onClick={() => onOpen(item)}
-    className="line-clamp-2 break-words text-left font-semibold outline-none after:absolute after:inset-0 after:rounded-lg focus-visible:after:ring-2 focus-visible:after:ring-ring"
+    className="line-clamp-2 max-w-full text-left font-semibold [overflow-wrap:anywhere] outline-none after:absolute after:inset-0 after:rounded-lg focus-visible:after:ring-2 focus-visible:after:ring-ring"
   >
     {item.title}
   </button>

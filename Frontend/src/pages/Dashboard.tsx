@@ -161,7 +161,7 @@ const Dashboard: React.FC = () => {
           {recent.length > 0 && (
             <section className="space-y-4">
               <h2 className="text-xl">Pick up where you left off</h2>
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{recent.map((item) => <Continue key={item._id} item={item} />)}</div>
+              <div className="grid gap-4 sm:grid-cols-3">{recent.map((item) => <Continue key={item._id} item={item} />)}</div>
             </section>
           )}
           {fresh.length > 0 && (
