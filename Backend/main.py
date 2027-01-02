@@ -1,4 +1,4 @@
-"""Second Brain ML service: indexing, retrieval and answers.
+"""Synapary ML service: indexing, retrieval and answers.
 
 Internal only. The Express API is its sole client and authenticates with
 ML_API_KEY; run it as a single process (see ingest.Coordinator).
@@ -83,7 +83,7 @@ def create_app(store=None, storage=None, answerer=None, api_key=None, ai=None) -
         threading.Thread(target=ingestor.catch_up, daemon=True).start()
         yield
 
-    app = FastAPI(title="Second Brain ML service", version="4.0.0", lifespan=lifespan)
+    app = FastAPI(title="Synapary ML service", version="4.0.0", lifespan=lifespan)
     app.state.storage = storage
     private = [Depends(authenticate)]
 

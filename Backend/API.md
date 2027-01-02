@@ -1,4 +1,4 @@
-# Second Brain API
+# Synapary API
 
 The contract between the Express API and the frontend. It describes what the code does today; if the
 two ever disagree, the code is right and this file needs fixing.
@@ -770,7 +770,7 @@ Entries also have `user`, `updatedAt` and `__v`, which can be ignored.
 
 ### Export
 
-`GET /api/user/export` → the file `second-brain-export.json`. Needs the auth header, so download it
+`GET /api/user/export` → the file `synapary-export.json`. Needs the auth header, so download it
 as a blob. It is **not** wrapped in `success` / `data`:
 
 ```json

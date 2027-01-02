@@ -1,4 +1,4 @@
-# 🧠 Second Brain
+# 🧠 Synapary
 
 > Your AI-powered personal knowledge engine — capture, organise, search, and surface anything.
 
@@ -12,7 +12,7 @@
 
 ## 📖 About
 
-Second Brain is a full-stack, AI-powered knowledge management platform that lets you save, tag, and semantically search any piece of content — web pages, documents, notes, or files. The system pairs a slick React SPA with a Node.js/Express backend and a Python FastAPI ML service for RAG-style (Retrieval-Augmented Generation) indexing and retrieval.
+Synapary is a full-stack, AI-powered knowledge management platform that lets you save, tag, and semantically search any piece of content — web pages, documents, notes, or files. The system pairs a slick React SPA with a Node.js/Express backend and a Python FastAPI ML service for RAG-style (Retrieval-Augmented Generation) indexing and retrieval.
 
 Content is chunked, embedded, and stored in a **Chroma vector database**, making every upload instantly searchable via natural-language queries. Stripe handles subscription billing, Google/GitHub OAuth handles authentication, and AWS S3 stores original files — everything you'd expect from a production-grade SaaS knowledge tool.
 

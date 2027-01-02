@@ -215,7 +215,7 @@ const Data: React.FC = () => {
           disabled={exporting.busy}
           onClick={() => void exporting.run(async () => {
             const { blob, filename } = await userApi.exportData();
-            triggerBrowserDownload(blob, filename || "second-brain-export.json");
+            triggerBrowserDownload(blob, filename || "synapary-export.json");
           })}
         >
           {exporting.busy && <Loader2 className="h-4 w-4 animate-spin" />} Export my data

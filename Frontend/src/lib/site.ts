@@ -1,5 +1,5 @@
 /** The name people see. Changing it here changes it on every page, in search results and in the installed app. */
-export const APP_NAME = "Second Brain";
+export const APP_NAME = "Synapary";
 
 interface PublicPage {
   path: string;
