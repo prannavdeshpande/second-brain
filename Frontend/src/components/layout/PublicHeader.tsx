@@ -13,7 +13,8 @@ export const PublicHeader: React.FC = () => {
       <Link to="/" className="rounded outline-none focus-visible:ring-2 focus-visible:ring-ring"><Logo /></Link>
       <nav aria-label="Main" className="flex items-center gap-1">
         <ThemeSwitch />
-        <Button variant="ghost" asChild><Link to="/pricing">Pricing</Link></Button>
+        {/* Too wide for the smallest phones, where the footer has this link. */}
+        <Button variant="ghost" className="hidden min-[400px]:inline-flex" asChild><Link to="/pricing">Pricing</Link></Button>
         {isAuthenticated ? (
           <Button variant="outline" asChild><Link to="/dashboard">Open the app</Link></Button>
         ) : (

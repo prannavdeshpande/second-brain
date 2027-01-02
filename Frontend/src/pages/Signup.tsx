@@ -4,10 +4,11 @@ import { AlertCircle, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/card";
 import { SocialLogin } from "@/components/auth/SocialLogin";
 import { Logo } from "@/components/common/Logo";
 import { useAuth } from "@/contexts/AuthContext";
+import { APP_NAME } from "@/lib/site";
 import { toast } from "sonner";
 
 const Signup: React.FC = () => {
@@ -49,7 +50,7 @@ const Signup: React.FC = () => {
         email: email.trim(),
         password,
       });
-      toast.success("Account created! Welcome to Second Brain.");
+      toast.success(`Account created! Welcome to ${APP_NAME}.`);
       navigate("/dashboard", { replace: true });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not create your account.");
@@ -72,7 +73,7 @@ const Signup: React.FC = () => {
         >
           <Card className="border-border bg-card">
             <CardHeader className="space-y-1.5 text-center">
-              <CardTitle className="text-2xl font-semibold">Create your account</CardTitle>
+              <h1 className="text-2xl font-semibold">Create your account</h1>
               <CardDescription>Your first 50 items are free</CardDescription>
             </CardHeader>
             <CardContent className="space-y-5">

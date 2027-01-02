@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Check, Loader2 } from "lucide-react";
+import { PublicFooter } from "@/components/layout/PublicFooter";
 import { PublicHeader } from "@/components/layout/PublicHeader";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/AuthContext";
@@ -161,6 +162,7 @@ const Pricing: React.FC = () => {
         </div>
         <p className="text-muted-foreground">Payments go through Stripe. You can change or cancel your plan in Settings.</p>
       </main>
+      <PublicFooter />
     </div>
   );
 };
