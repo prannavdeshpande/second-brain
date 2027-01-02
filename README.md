@@ -1,4 +1,4 @@
-# 🧠 Synapary
+# 🧠 Second-Brain (Synapary)
 
 > Your AI-powered personal knowledge engine — capture, organise, search, and surface anything.
 
