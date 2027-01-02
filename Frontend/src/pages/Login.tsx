@@ -4,10 +4,11 @@ import { AlertCircle, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/card";
 import { SocialLogin } from "@/components/auth/SocialLogin";
 import { Logo } from "@/components/common/Logo";
 import { useAuth } from "@/contexts/AuthContext";
+import { APP_NAME } from "@/lib/site";
 import { toast } from "sonner";
 
 const OAUTH_ERROR_MESSAGES: Record<string, string> = {
@@ -71,8 +72,8 @@ const Login: React.FC = () => {
         >
           <Card className="border-border bg-card">
             <CardHeader className="space-y-1.5 text-center">
-              <CardTitle className="text-2xl font-semibold">Welcome back</CardTitle>
-              <CardDescription>Sign in to your Second Brain</CardDescription>
+              <h1 className="text-2xl font-semibold">Welcome back</h1>
+              <CardDescription>Sign in to {APP_NAME}</CardDescription>
             </CardHeader>
             <CardContent className="space-y-5">
               {error && (

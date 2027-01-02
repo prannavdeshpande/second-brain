@@ -4,14 +4,20 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { AuthProvider } from "@/contexts/AuthContext";
+import { AuthProvider, useAuth } from "@/contexts/AuthContext";
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
+import { PageTitle } from "@/components/common/PageTitle";
 import { ErrorBoundary } from "@/components/common/ErrorBoundary";
 import { AppLayout } from "@/components/layout/AppLayout";
+import { PublicFooter } from "@/components/layout/PublicFooter";
+import { PublicHeader } from "@/components/layout/PublicHeader";
 
-// Eagerly loaded landing & auth entry routes for instant first paint
+// The public pages are written out as HTML when the site is built, so they are loaded at once too
 import Landing from "./pages/Landing";
+import Documentation from "./pages/Documentation";
+import Faq from "./pages/Faq";
 import Login from "./pages/Login";
+import Pricing from "./pages/Pricing";
 import Signup from "./pages/Signup";
 import AuthCallback from "./pages/AuthCallback";
 import NotFound from "./pages/NotFound";
@@ -22,12 +28,9 @@ const ContentLibrary = lazy(() => import("./pages/ContentLibrary"));
 const AskBrain = lazy(() => import("./pages/AskBrain"));
 const BrainMap = lazy(() => import("./pages/BrainMap"));
 const UploadPage = lazy(() => import("./pages/UploadPage"));
-const Documentation = lazy(() => import("./pages/Documentation"));
 const Settings = lazy(() => import("./pages/Settings"));
-const Pricing = lazy(() => import("./pages/Pricing"));
 const Distill = lazy(() => import("./pages/Distill"));
 const Viewer = lazy(() => import("./pages/Viewer"));
-const Faq = lazy(() => import("./pages/Faq"));
 const Review = lazy(() => import("./pages/Review"));
 const Notebooks = lazy(() => import("./pages/Notebooks"));
 const NotebookEditor = lazy(() => import("./pages/NotebookEditor"));
@@ -63,27 +66,36 @@ const ProtectedPage = ({ children }: { children: React.ReactNode }) => {
   );
 };
 
-const App = () => (
+/** Help that anyone can read: inside the app for people who are signed in, on its own page for everyone else. */
+const OpenPage = ({ children }: { children: React.ReactNode }) => {
+  const { isAuthenticated, isLoading } = useAuth();
+  if (isAuthenticated || isLoading) return <ProtectedPage>{children}</ProtectedPage>;
+  return (
+    <div className="min-h-screen">
+      <PublicHeader />
+      <main className="mx-auto w-full max-w-6xl px-5 pb-24 pt-10 sm:px-8 sm:pt-14">{children}</main>
+      <PublicFooter />
+    </div>
+  );
+};
+
+const App = ({ Router = BrowserRouter }: { Router?: React.ComponentType<{ children: React.ReactNode }> }) => (
   <ErrorBoundary>
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
         <TooltipProvider delayDuration={200}>
           <Sonner position="bottom-right" closeButton />
-          <BrowserRouter>
+          <Router>
+            <PageTitle />
             <Routes>
               {/* Public routes */}
               <Route path="/" element={<Landing />} />
               <Route path="/login" element={<Login />} />
               <Route path="/signup" element={<Signup />} />
               <Route path="/auth/callback" element={<AuthCallback />} />
-              <Route
-                path="/pricing"
-                element={
-                  <Suspense fallback={<RouteFallback />}>
-                    <Pricing />
-                  </Suspense>
-                }
-              />
+              <Route path="/pricing" element={<Pricing />} />
+              <Route path="/faq" element={<OpenPage><Faq /></OpenPage>} />
+              <Route path="/docs" element={<OpenPage><Documentation /></OpenPage>} />
 
               <Route
                 path="/n/:token"
@@ -110,14 +122,6 @@ const App = () => (
                 element={
                   <ProtectedPage>
                     <Distill />
-                  </ProtectedPage>
-                }
-              />
-              <Route
-                path="/faq"
-                element={
-                  <ProtectedPage>
-                    <Faq />
                   </ProtectedPage>
                 }
               />
@@ -186,14 +190,6 @@ const App = () => (
                 }
               />
               <Route
-                path="/docs"
-                element={
-                  <ProtectedPage>
-                    <Documentation />
-                  </ProtectedPage>
-                }
-              />
-              <Route
                 path="/profile"
                 element={<Navigate to="/settings" replace />}
               />
@@ -209,7 +205,7 @@ const App = () => (
               {/* Catch-all */}
               <Route path="*" element={<NotFound />} />
             </Routes>
-          </BrowserRouter>
+          </Router>
         </TooltipProvider>
       </AuthProvider>
     </QueryClientProvider>

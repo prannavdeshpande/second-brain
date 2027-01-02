@@ -1,4 +1,5 @@
 import React from "react";
+import { APP_NAME } from "@/lib/site";
 
 /** The mark and the name. */
 export const Logo: React.FC = () => (
@@ -11,6 +12,6 @@ export const Logo: React.FC = () => (
         <path d="M12 8.2V12M12 12L8.2 14.3M12 12L15.8 14.3" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
       </svg>
     </span>
-    <span className="whitespace-nowrap font-headline text-lg font-semibold">Second Brain</span>
+    <span className="whitespace-nowrap font-headline text-lg font-semibold">{APP_NAME}</span>
   </span>
 );

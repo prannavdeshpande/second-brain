@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { APP_NAME } from "@/lib/site";
 import { ALLOWED_EXTENSIONS, MAX_FILE_SIZE_BYTES, formatBytes } from "@/lib/format";
 
 const SECTIONS = [
@@ -131,7 +132,7 @@ const Documentation: React.FC = () => {
             Documentation
           </h1>
           <p className="max-w-2xl text-sm text-muted-foreground">
-            How Second Brain ingests, indexes, organizes, and queries your personal knowledge base.
+            How {APP_NAME} ingests, indexes, organizes, and queries your personal knowledge base.
           </p>
         </div>
 

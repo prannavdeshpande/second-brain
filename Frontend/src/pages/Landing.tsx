@@ -1,9 +1,11 @@
 import React from "react";
 import { Link } from "react-router-dom";
 import { useTheme } from "next-themes";
+import { PublicFooter } from "@/components/layout/PublicFooter";
 import { PublicHeader } from "@/components/layout/PublicHeader";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/AuthContext";
+import { APP_NAME } from "@/lib/site";
 
 const WRAP = "mx-auto w-full max-w-6xl px-5 sm:px-8";
 
@@ -70,7 +72,7 @@ const Landing: React.FC = () => (
           <span className="marker">Find it when you need it.</span>
         </h1>
         <p className="max-w-[54ch] text-lg text-muted-foreground sm:text-xl sm:leading-8">
-          An article, a video, a photo of a whiteboard. Second Brain reads it for you, so later you can search it,
+          An article, a video, a photo of a whiteboard. {APP_NAME} reads it for you, so later you can search it,
           ask about it, and use it in your own work.
         </p>
         <Start note />
@@ -150,16 +152,7 @@ const Landing: React.FC = () => (
         <Start />
       </section>
     </main>
-    <footer className="border-t border-border">
-      <div className={`${WRAP} flex flex-wrap items-center justify-between gap-4 py-6 text-sm text-muted-foreground`}>
-        <span>Second Brain</span>
-        <nav aria-label="Footer" className="flex">
-          {[["/pricing", "Pricing"], ["/login", "Sign in"], ["/signup", "Create an account"]].map(([to, label]) => (
-            <Link key={to} to={to} className="rounded px-3 py-2 hover:text-foreground">{label}</Link>
-          ))}
-        </nav>
-      </div>
-    </footer>
+    <PublicFooter />
   </div>
 );
 
