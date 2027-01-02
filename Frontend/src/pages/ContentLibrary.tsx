@@ -179,12 +179,12 @@ const ContentLibrary: React.FC = () => {
   const filters = (
     <>
       <Select value={typeFilter} onValueChange={(v) => { setTypeFilter(v); setPage(1); }}>
-        <SelectTrigger aria-label="Type" className="w-full sm:w-36"><SelectValue /></SelectTrigger>
+        <SelectTrigger aria-label="Type" className="w-full sm:w-32"><SelectValue /></SelectTrigger>
         <SelectContent>{TYPE_OPTIONS.map((o) => <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}</SelectContent>
       </Select>
       {availableTags.length > 0 && (
         <Select value={tagFilter || "all"} onValueChange={(v) => { setTagFilter(v === "all" ? "" : v); setPage(1); }}>
-          <SelectTrigger aria-label="Tag" className="w-full sm:w-36"><SelectValue /></SelectTrigger>
+          <SelectTrigger aria-label="Tag" className="w-full sm:w-32"><SelectValue /></SelectTrigger>
           <SelectContent>
             <SelectItem value="all">All tags</SelectItem>
             {availableTags.map((tag) => <SelectItem key={tag} value={tag}>#{tag}</SelectItem>)}
@@ -194,15 +194,15 @@ const ContentLibrary: React.FC = () => {
       {tab === "mine" && (
         <>
           <Select value={folderFilter} onValueChange={(v) => { setFolderFilter(v); setPage(1); }}>
-            <SelectTrigger aria-label="Folder" className="w-full sm:w-40"><SelectValue /></SelectTrigger>
+            <SelectTrigger aria-label="Folder" className="w-full sm:w-36"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="all">All folders</SelectItem>
               <SelectItem value="none">Without a folder</SelectItem>
               {folders.map((folder) => <SelectItem key={folder._id} value={folder._id}>{folder.name}</SelectItem>)}
             </SelectContent>
           </Select>
-          <Button variant={favoriteOnly ? "secondary" : "outline"} aria-pressed={favoriteOnly} onClick={() => { setFavoriteOnly((on) => !on); setPage(1); }}>
-            <Star className={cn("h-4 w-4", favoriteOnly && "fill-primary text-primary")} /> Favorites
+          <Button variant={favoriteOnly ? "secondary" : "outline"} title="Favorites" className="sm:px-3 xl:px-4" aria-pressed={favoriteOnly} onClick={() => { setFavoriteOnly((on) => !on); setPage(1); }}>
+            <Star className={cn("h-4 w-4", favoriteOnly && "fill-primary text-primary")} /> <span className="sm:sr-only xl:not-sr-only">Favorites</span>
           </Button>
         </>
       )}
@@ -234,7 +234,7 @@ const ContentLibrary: React.FC = () => {
       </header>
 
       <div className="flex flex-wrap items-center gap-2">
-        <div className="relative min-w-0 flex-1 basis-52">
+        <div className="relative min-w-0 flex-1 basis-40">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input aria-label="Search this list" value={searchInput} onChange={(e) => setSearchInput(e.target.value)} placeholder="Title, description or tag" className="pl-9" />
         </div>

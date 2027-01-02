@@ -69,6 +69,15 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ open, onOpenChan
   const current = q === typed && !found.isPlaceholderData;
   const first = current && items[0] ? `item ${items[0]._id}` : typed ? "ask" : "go Save a link";
   useEffect(() => setChosen(first), [first, typed]);
+  // Results come and go while typing. If the chosen line is gone, choose the best one again, or Enter does nothing.
+  const lines = [
+    ...items.map((item) => `item ${item._id}`), ...(typed ? ["ask"] : []),
+    ...places.map((folder) => `folder ${folder._id}`), ...actions.map((action) => `go ${action.label}`),
+  ];
+  const lost = open && !lines.includes(chosen);
+  useEffect(() => {
+    if (lost) setChosen(first);
+  }, [lost, chosen, first]);
 
   return (
     // The server and the lines above decide what matches, so the list must not filter again.

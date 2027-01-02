@@ -173,7 +173,7 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
             <Button variant="ghost" size="icon" className="h-11 w-11" aria-label="Save something" onClick={() => openAddContent()}><Plus className="h-5 w-5" /></Button>
           </header>
           <main ref={main} className="flex-1 overflow-y-auto [scrollbar-gutter:stable]">
-            <div className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-8 lg:px-10">{children}</div>
+            <div className="mx-auto w-full max-w-[96rem] px-4 py-6 sm:px-8 lg:px-10">{children}</div>
           </main>
         </div>
       </div>
